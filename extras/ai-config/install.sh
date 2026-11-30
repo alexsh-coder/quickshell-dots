@@ -21,3 +21,21 @@ for file in .codex/config.toml .codex/scripts/statusline.py .claude/settings.jso
     ln -s -- "$source_file" "$target"
     echo "Linked $target"
 done
+
+# Install individual pets without replacing a user's own collection.
+codex_pets_dir="${CODEX_HOME:-$HOME/.codex}/pets"
+mkdir -p -- "$codex_pets_dir"
+for source_pet in "$repo"/.codex/pets/*/; do
+    [[ -f "$source_pet/pet.json" ]] || continue
+    source_pet=${source_pet%/}
+    target="$codex_pets_dir/${source_pet##*/}"
+    if [[ -L "$target" && "$(readlink -f -- "$target")" == "$source_pet" ]]; then
+        continue
+    fi
+    if [[ -e "$target" || -L "$target" ]]; then
+        echo "Keeping existing pet: $target"
+        continue
+    fi
+    ln -s -- "$source_pet" "$target"
+    echo "Linked pet $target"
+done
