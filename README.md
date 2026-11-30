@@ -187,11 +187,10 @@ extension must be supported by the installed version.
 
 The installer also links the bundled Codex pets individually into
 `${CODEX_HOME:-~/.codex}/pets`, leaving existing pets with the same IDs alone.
-In a supported terminal, open `/pets` in Codex CLI to choose AetherWing,
-AetherCore, AetherMite, or Áureo; use `/pets off` to hide the companion.
-These pets are by [Senyo](https://github.com/senyo888/codex-pets), under
-[CC BY 4.0](.codex/pets/LICENSE); see [.codex/pets/README.md](.codex/pets/README.md)
-for source and attribution. Terminal graphics support is required, and pets
+In a supported terminal, open `/pets` in Codex CLI to choose Panda, Pixel Duck,
+Maomao, Codi, Lumi, or Miyu; use `/pets off` to hide the companion. See
+[.codex/pets/README.md](.codex/pets/README.md) for sources and attribution.
+Terminal graphics support is required, and pets
 are not available inside tmux or Zellij.
 
 In kitty, `Ctrl+V` (the physical V key, `м` in the Russian layout) sends

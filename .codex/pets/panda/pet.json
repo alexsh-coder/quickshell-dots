@@ -1,0 +1,6 @@
+{
+  "id": "panda",
+  "displayName": "Panda",
+  "description": "A soft, healing panda Codex pet.",
+  "spritesheetPath": "spritesheet.webp"
+}

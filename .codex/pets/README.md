@@ -1,9 +1,10 @@
-# Codex pets
+# Animated Codex pets
 
-AetherWing, AetherCore, AetherMite and Áureo are by Senyo, from
-[senyo888/codex-pets](https://github.com/senyo888/codex-pets), revision
-`d725e324b44b583cd484423551fe286919edbec6`, distributed under
-[CC BY 4.0](LICENSE). For compatibility with Codex CLI, the spritesheets were
-cropped from 11 rows to the first 9 animation rows and re-encoded, and the v2
-version field was removed from each manifest. The original
-collection notes that Áureo has some imperfect leftward looks and edge residue.
+Each pet has nine animation rows. The original 11-row spritesheets for Maomao,
+Codi, Lumi and Miyu were cropped to nine rows and re-encoded for Codex CLI;
+their manifests were adjusted to match. Panda and Pixel Duck are unmodified.
+
+- **Panda**, by Jason-Bai: [source](https://github.com/Jason-Bai/pet/tree/805327fc373789cc49e87817b628f569afcc7d9e), [MIT](LICENSE-panda-MIT.txt).
+- **Pixel Duck**, by Flamur Maliqi: [source](https://github.com/FlamurMaliqi/codex-pixel-duck/tree/a66352a68e2955a2800ac8a05344eeeecb9a32b3), artwork [CC BY 4.0](LICENSE), manifest [MIT](LICENSE-duck-MIT.txt).
+- **Maomao** (modified), by cllongkun: [source](https://github.com/cllongkun/maomao-codex-pet/tree/a69278b7382bd782dac6c1352d499d63240a6b11), artwork [CC BY 4.0](LICENSE-maomao-assets.md), manifest [MIT](LICENSE-maomao-MIT.txt).
+- **Codi, Lumi and Miyu**, by Ryu JaeHyun: [source](https://github.com/springtiger07/codex-chibi-girl-pets/tree/a24e84f8c5188ab412ac14ef2cb50fb67425e6d1), artwork [CC BY 4.0](LICENSE), manifests [MIT](LICENSE-chibi-MIT.txt).

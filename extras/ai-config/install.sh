@@ -25,6 +25,14 @@ done
 # Install individual pets without replacing a user's own collection.
 codex_pets_dir="${CODEX_HOME:-$HOME/.codex}/pets"
 mkdir -p -- "$codex_pets_dir"
+# Remove only links created by the old bundled collection; keep user-owned pets.
+for old_pet in aethercore aethermite aetherwing aureo; do
+    target="$codex_pets_dir/$old_pet"
+    if [[ -L "$target" && "$(readlink -- "$target")" == "$repo/.codex/pets/$old_pet" ]]; then
+        unlink -- "$target"
+        echo "Removed old pet link $target"
+    fi
+done
 for source_pet in "$repo"/.codex/pets/*/; do
     [[ -f "$source_pet/pet.json" ]] || continue
     source_pet=${source_pet%/}
