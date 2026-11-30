@@ -117,18 +117,83 @@ Column {
                     Repeater {
                         model: group.modelData.events
 
+                        Column {
+                            id: eventColumn
+                            required property string modelData
+                            width: parent.width
+
                         SettingRow {
                             id: ev
 
-                            required property string modelData
-                            readonly property var sounds: Sfx.picked(modelData)
+                            property string modelData: eventColumn.modelData
+                            readonly property var sounds: Sfx.shown(modelData)
 
                             label: Sfx.eventLabels[modelData] ?? modelData
-                            changed: sounds.length > 0
+                            changed: Sfx.picked(modelData).length > 0
                             onReset: Sfx.pick(modelData, "")
 
                             Row {
                                 spacing: 12
+
+                                Item {
+                                    id: volumeControl
+                                    width: 30; height: 30
+                                    z: 10
+                                    property bool expanded: false
+
+                                    Timer {
+                                        id: volumeClose
+                                        interval: 700
+                                        onTriggered: volumeControl.expanded = false
+                                    }
+
+                                    Item {
+                                        id: volumeHover
+                                        width: volumeButton.width + (volumeControl.expanded ? 250 : 0)
+                                        height: 30
+                                        clip: true
+                                        Behavior on width { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+
+                                        HoverHandler {
+                                            id: volumePointer
+                                            onHoveredChanged: {
+                                                if (hovered) {
+                                                    volumeClose.stop();
+                                                    volumeControl.expanded = true;
+                                                } else {
+                                                    volumeClose.restart();
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            visible: width > 0
+                                            anchors.left: volumeButton.right
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            height: 34
+                                            radius: 17
+                                            color: Theme.surface
+
+                                            ValueSlider {
+                                                anchors.centerIn: parent
+                                                width: 234
+                                                from: 0; to: 1; step: 0.01
+                                                value: Sfx.eventVolume(ev.modelData)
+                                                format: v => Math.round(v * 100) + "%"
+                                                onMoved: v => Sfx.setEventVolume(ev.modelData, v)
+                                            }
+                                        }
+
+                                        RoundButton {
+                                            id: volumeButton
+                                            anchors.left: parent.left
+                                            icon: "volume_up"
+                                            active: volumeControl.expanded
+                                            onClicked: Sfx.setEventVolume(ev.modelData, Sfx.map[ev.modelData])
+                                        }
+                                    }
+                                }
 
                                 RoundButton {
                                     icon: "play_arrow"
@@ -143,7 +208,7 @@ Column {
                                     onHovered: v => Sfx.audition(ev.modelData, v)
                                     multi: true
                                     current: ev.sounds
-                                    model: [{ value: "", label: Sfx.presetName(ev.modelData) ? Sfx.presetName(ev.modelData) + " (preset)" : "Preset sound" }].concat(Sfx.choices.map(c => ({ value: c, label: c.replace(/[_-]/g, " ") })))
+                                    model: (Sfx.presetPicks(ev.modelData).length ? [] : [{ value: "", label: Sfx.presetName(ev.modelData) || "Preset sound" }]).concat(Sfx.choices.map(c => ({ value: c, label: c.replace(/[_-]/g, " ") })))
                                     onPicked: v => {
                                         const adding = v !== "" && !ev.sounds.includes(v);
                                         Sfx.pick(ev.modelData, v);
@@ -152,6 +217,7 @@ Column {
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }

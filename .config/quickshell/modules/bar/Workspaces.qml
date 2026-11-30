@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import qs.config
@@ -62,6 +63,27 @@ Item {
                 width: root.dotSize
                 height: 24
 
+                Shape {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 24
+                    opacity: mouse.containsMouse ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                    ShapePath {
+                        strokeWidth: -1
+                        fillGradient: RadialGradient {
+                            centerX: 12; centerY: 12; centerRadius: 12
+                            focalX: 12; focalY: 12
+                            GradientStop { position: 0; color: Qt.rgba(0.75, 0.75, 0.75, 0.20) }
+                            GradientStop { position: 0.35; color: Qt.rgba(0.75, 0.75, 0.75, 0.09) }
+                            GradientStop { position: 0.7; color: Qt.rgba(0.75, 0.75, 0.75, 0.025) }
+                            GradientStop { position: 1; color: "transparent" }
+                        }
+                        PathRectangle { x: 0; y: 0; width: 24; height: 24 }
+                    }
+                }
+
                 Rectangle {
                     anchors.centerIn: parent
                     width: root.dotSize
@@ -69,6 +91,7 @@ Item {
                     radius: root.dotSize / 2
                     scale: slot.active ? 1 : 10 / 15
                     color: slot.active ? Theme.tintAccent
+                         : mouse.containsMouse ? "#929092"
                          : slot.occupied ? Theme.tintSubtext
                          : Theme.tintMuted
 
@@ -77,9 +100,12 @@ Item {
                 }
 
                 MouseArea {
+                    id: mouse
                     anchors.fill: parent
                     anchors.margins: -3
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    onEntered: Sfx.play("hover")
                     onClicked: root.go(slot.wsId)
                 }
             }

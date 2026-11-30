@@ -84,9 +84,9 @@ Item {
         y: -pad
         width: root.width + pad * 2
         height: root.height + pad * 2
-        layer.enabled: glitchKey !== "" && Glitch.has(glitchKey) && (Glitch.split > 0 || burst > 0)
+        layer.enabled: glitchKey !== "" && Glitch.has(glitchKey) && (Glitch.split > 0 || Glitch.pulse > 0 || burst > 0)
         layer.effect: ShaderEffect {
-            property real split: Glitch.split
+            property real split: content.glitchKey === "ring" ? Glitch.ringSplit : Glitch.split
             property real burst: content.burst
             property real seed: Glitch.seed
             property real styles: 0

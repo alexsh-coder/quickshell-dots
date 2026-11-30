@@ -52,8 +52,15 @@ Singleton {
         }
     }
 
+    // A preset event is its own wav, or a list of library sounds when its default was picked from there
+    function presetPicks(name) {
+        const v = presetIndex[pack]?.[name];
+        return Array.isArray(v) ? v.filter(c => choices.includes(c)) : [];
+    }
+
     function presetName(name) {
-        return (presetIndex[pack]?.[name] ?? "").replace(/[_-]/g, " ");
+        const v = presetIndex[pack]?.[name] ?? "";
+        return (Array.isArray(v) ? v.join(", ") : v).replace(/[_-]/g, " ");
     }
 
     function picked(name) {
@@ -63,12 +70,19 @@ Singleton {
         return list.filter(c => choices.includes(c));
     }
 
+    // What plays: the user's picks, else the preset's library sounds
+    function shown(name) {
+        const p = picked(name);
+        return p.length ? p : presetPicks(name);
+    }
+
     // Adds or removes one; "" goes back to the preset's own
     function pick(name, sound) {
         const all = Object.assign({}, Settings.sfxPick);
-        const now = picked(name);
+        const now = shown(name);
         const next = !sound ? [] : now.includes(sound) ? now.filter(c => c !== sound) : now.concat(sound);
-        if (next.length)
+        const same = next.length === presetPicks(name).length && next.every(c => presetPicks(name).includes(c));
+        if (next.length && !same)
             all[pack + "/" + name] = next;
         else
             delete all[pack + "/" + name];
@@ -80,8 +94,8 @@ Singleton {
     }
 
     function filesOf(name) {
-        const p = picked(name);
-        return p.length ? p.map(c => fileOf(name, c)) : [fileOf(name, "")];
+        const q = shown(name);
+        return q.length ? q.map(c => fileOf(name, c)) : [fileOf(name, "")];
     }
 
     // One of the event's sounds at random, never the one it played last time
@@ -119,7 +133,7 @@ Singleton {
     Component.onCompleted: preload()
 
     function audition(name, sound) {
-        tryOut.volume = map[name] * Settings.sfxVolume;
+        tryOut.volume = eventVolume(name) * Settings.sfxVolume;
         const src = sound === undefined ? nextFile(name) : fileOf(name, sound);
         tryOut.stop();
         if (tryOut.source.toString() !== src)
@@ -165,6 +179,19 @@ Singleton {
         osdText: 0.35
     })
 
+    function eventVolume(name) {
+        return Settings.sfxEventVolume[name] ?? map[name] ?? 0;
+    }
+
+    function setEventVolume(name, value) {
+        const volumes = Object.assign({}, Settings.sfxEventVolume);
+        if (Math.abs(value - map[name]) < 0.001)
+            delete volumes[name];
+        else
+            volumes[name] = value;
+        Settings.sfxEventVolume = volumes;
+    }
+
     readonly property var eventLabels: ({
         hover: "Hover", hoverPop: "Hover in popouts", dockHover: "Hover in dock", slide: "Slider tick",
         click: "Click", clickPop: "Click in popouts", toggleOn: "Switch on", toggleOff: "Switch off",
@@ -189,7 +216,7 @@ Singleton {
         { id: "workspaces", label: "Workspaces", hint: "Switching to another workspace", events: ["workspace"], sample: "workspace" },
         { id: "notifications", label: "Notifications", hint: "A popup arriving; quiet under Do not disturb", events: ["notify", "urgent"], sample: "notify" },
         { id: "osd", label: "On-screen display", hint: "Volume, brightness, mute, layout, caps and toggles from keys", events: ["osdVolume", "osdBright", "osdOn", "osdOff", "osdText"], sample: "osdVolume" },
-        { id: "typing", label: "Typing", hint: "Typing keys in any window; shortcuts, arrows and F-keys stay quiet", events: ["type", "typeBig", "typeEnter"], sample: "type" },
+        { id: "typing", label: "Typing", hint: "Typing keys and Ctrl+Backspace in any window; other shortcuts, arrows and F-keys stay quiet", events: ["type", "typeBig", "typeEnter"], sample: "type" },
         { id: "lock", label: "Lock screen", hint: "Locking, unlocking, a wrong password", events: ["lock", "unlock", "error"], sample: "lock" },
         { id: "screenshot", label: "Screenshot", hint: "A region or window shot", events: ["shot"], sample: "shot" }
     ]
@@ -247,7 +274,7 @@ Singleton {
         if (map[name] === undefined)
             return;
         const e = effectFor(nextFile(name));
-        e.volume = map[name] * Settings.sfxVolume;
+        e.volume = eventVolume(name) * Settings.sfxVolume;
         e.stop();
         e.play();
     }
@@ -273,7 +300,7 @@ Singleton {
     readonly property bool canType: !!(typingPanels.length > 0
         || (Hyprland.activeToplevel && Hyprland.activeToplevel.workspace === Hyprland.focusedWorkspace))
 
-    // Key presses from any keyboard; only whether it was a big key comes through
+    // Key presses and paced, compositor-timed Backspace repeats; only the sound category comes through
     Process {
         running: root.on && root.enabled("typing")
         command: ["python3", Quickshell.shellDir + "/scripts/keytap.py"]

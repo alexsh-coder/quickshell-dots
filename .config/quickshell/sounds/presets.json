@@ -134,9 +134,13 @@
   "osdOn": "chips-stack-1",
   "osdOff": "chips-stack-4",
   "osdText": "card-slide-2",
-  "type": "chip-lay-3",
+  "type": [
+   "chip-lay-1"
+  ],
   "typeBig": "chips-collide-2",
-  "hover": "chip-lay-1",
+  "hover": [
+   "die-throw-3"
+  ],
   "click": "chips-collide-1",
   "toggleOn": "chips-stack-2",
   "toggleOff": "chips-stack-5",
@@ -145,10 +149,20 @@
   "popOpen": "card-slide-1",
   "popSwitch": "card-slide-6",
   "popClose": "card-place-4",
-  "hoverPop": "chips-collide-4",
+  "hoverPop": [
+   "die-throw-4"
+  ],
   "clickPop": "chip-lay-2",
-  "slide": "chip-lay-3",
-  "workspace": "card-shove-1",
+  "slide": [
+   "die-throw-1"
+  ],
+  "workspace": [
+   "card-slide-4",
+   "card-slide-5",
+   "card-slide-6",
+   "card-slide-3",
+   "card-slide-2"
+  ],
   "winOpen": "cards-pack-take-out-1",
   "winClose": "card-place-1",
   "notify": "chips-handle-3",
@@ -157,7 +171,9 @@
   "lock": "cards-pack-open-2",
   "unlock": "chips-handle-4",
   "shot": "card-place-3",
-  "dockHover": "chips-handle-1"
+  "dockHover": [
+   "die-throw-1"
+  ]
  },
  "paper": {
   "typeEnter": "bookPlace2",
@@ -166,12 +182,25 @@
   "osdOn": "metalLatch",
   "osdOff": "beltHandle2",
   "osdText": "bookPlace1",
-  "type": "metalClick",
-  "typeBig": "metalLatch",
+  "type": [
+   "footstep01",
+   "footstep02",
+   "footstep04",
+   "footstep03",
+   "footstep05",
+   "footstep06",
+   "footstep07",
+   "footstep08"
+  ],
+  "typeBig": [
+   "bookFlip3"
+  ],
   "hover": "bookFlip3",
   "click": "metalClick",
   "toggleOn": "metalLatch",
-  "toggleOff": "beltHandle1",
+  "toggleOff": [
+   "bookClose"
+  ],
   "open": "bookOpen",
   "close": "bookClose",
   "popOpen": "cloth2",
@@ -180,15 +209,27 @@
   "hoverPop": "handleSmallLeather2",
   "clickPop": "bookPlace3",
   "slide": "footstep00",
-  "workspace": "bookFlip1",
-  "winOpen": "doorOpen_1",
-  "winClose": "doorClose_1",
+  "workspace": [
+   "bookFlip3"
+  ],
+  "winOpen": [
+   "cloth2"
+  ],
+  "winClose": [
+   "dropLeather"
+  ],
   "notify": "handleCoins2",
   "urgent": "creak3",
   "error": "dropLeather",
-  "lock": "doorClose_4",
-  "unlock": "handleCoins",
+  "lock": [
+   "doorClose_1"
+  ],
+  "unlock": [
+   "handleCoins2"
+  ],
   "shot": "drawKnife1",
-  "dockHover": "cloth1"
+  "dockHover": [
+   "bookFlip3"
+  ]
  }
 }

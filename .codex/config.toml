@@ -5,6 +5,7 @@ screen_reader_detection_done = true
 status_line = ["model-with-reasoning", "context-used", "five-hour-limit", "weekly-limit"]
 status_line_use_colors = false
 status_line_provider = { server = "limit-statusline", tool = "statusline" }
+pet = "seedy"
 
 [features]
 tui_extensions_statusline = true

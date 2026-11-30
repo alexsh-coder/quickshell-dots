@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 
 // Drives the glitch effect (shaders/glitch.frag): the colour channels drift apart with the bass, and a kick
-// sets off a short burst of torn strips on one target at a time (the wallpaper, a visualizer, the lyrics),
-// or on all of them when it hits hard
+// sets off a short burst of torn strips on one target at a time (the wallpaper or the lyrics), or on both
+// when it hits hard. The visualizer only gets the RGB drift, never the torn strips
 Singleton {
     id: root
 
@@ -13,6 +13,10 @@ Singleton {
     readonly property real gain: MusicFx.gain("glitch")
     // Steady RGB drift in px
     readonly property real split: on && MusicFx.glitchDrift ? Math.min(6, Cava.bass * 4 * gain) * MusicFx.fade : 0
+
+    // The visualizer's own RGB kick: every beat pushes the channels apart and it eases back, no tearing
+    property real pulse: 0
+    readonly property real ringSplit: on ? split + pulse * 5 * gain * MusicFx.fade : 0
 
     property string target: ""
     property string last: ""
@@ -38,13 +42,13 @@ Singleton {
 
     // 0..1 for one target
     function burstFor(t) {
-        return target === "all" || target === t ? burst * MusicFx.fade : 0;
+        return t !== "ring" && (target === "all" || target === t) ? burst * MusicFx.fade : 0;
     }
 
-    // Targets that would show it right now
+    // Targets that would show a burst right now
     function candidates() {
         const shown = type => Desk.widgetsOn && Desk.widgets.some(w => w.type === type && !w.hidden);
-        return ["wall", "ring", "lyrics"].filter(t => has(t) && (t === "wall" || shown(t === "ring" ? "visualizer" : "lyrics")));
+        return ["wall", "lyrics"].filter(t => has(t) && (t === "wall" || shown("lyrics")));
     }
 
     function fire(strength) {
@@ -79,6 +83,8 @@ Singleton {
         function onKickChanged() {
             const k = Cava.kick;
             root.peak = Math.max(root.peak * 0.995, k, 0.05);
+            if (k - root.lastKick > 0.03 && k > root.peak * 0.5)
+                root.pulse = Math.min(1, k / root.peak);
             // Not every beat: a steady four-on-the-floor would glitch nonstop, so it lands on every
             // other kick, plus any hard one
             if (k - root.lastKick > 0.03 && k > root.peak * 0.7 && root.since > 0.25) {
@@ -101,6 +107,7 @@ Singleton {
         running: root.on
         onTriggered: {
             root.since += frameTime;
+            root.pulse = Math.max(0, root.pulse - frameTime / 0.18);
             if (root.echo > 0 && root.since >= root.echo && root.burst === 0 && root.target === "") {
                 root.echo = -1;
                 root.target = root.last;

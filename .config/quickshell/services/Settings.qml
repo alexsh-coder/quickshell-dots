@@ -47,6 +47,7 @@ Singleton {
     property alias sfxVolume: adapter.sfxVolume
     property alias sfxPack: adapter.sfxPack
     property alias sfxPick: adapter.sfxPick
+    property alias sfxEventVolume: adapter.sfxEventVolume
     readonly property var hypr: adapter.hypr
     readonly property var monitors: adapter.monitors
     readonly property var binds: adapter.binds
@@ -332,6 +333,7 @@ Singleton {
             property string sfxPack: "glass"
             // "<pack>/<event>": a sound from that pack's library in place of its own
             property var sfxPick: ({})
+            property var sfxEventVolume: ({})
             // Hyprland options by their settings.lua names; only those changed from hyprDefaults
             property var hypr: ({})
             property var monitors: ({})

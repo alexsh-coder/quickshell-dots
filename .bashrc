@@ -67,3 +67,6 @@ ds() {
 
 # Machine-local, untracked additions
 [ -f ~/.bashrc.local ] && . ~/.bashrc.local
+
+# Codex
+alias cx='codex --dangerously-bypass-approvals-and-sandbox'

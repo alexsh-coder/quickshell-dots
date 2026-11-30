@@ -340,6 +340,10 @@ bind("browser", "Apps|Browser", mainMod .. " + W",      hl.dsp.exec_cmd("zen-bro
 -- Claude needs the VPN's HTTP proxy, same as the hproxy alias in .bashrc
 bind("claude", "Apps|Claude Code", mainMod .. " + C",      hl.dsp.exec_cmd(terminal .. " -e " .. appEnv .. "claude" .. claudeArgs))
 bind("claudecont", "Apps|Claude Code (resume last)", mainMod .. " + SHIFT + C",      hl.dsp.exec_cmd(terminal .. " -e " .. appEnv .. "claude" .. claudeArgs .. " --continue"))
+-- Codex uses the physical C key in both English and Russian layouts.
+local codex = terminal .. " -e " .. appEnv .. "codex --dangerously-bypass-approvals-and-sandbox"
+bind("codex", "Apps|Codex", mainMod .. " + CTRL + code:54", hl.dsp.exec_cmd(codex))
+bind("codex_resume", "Apps|Codex (resume last)", mainMod .. " + CTRL + SHIFT + code:54", hl.dsp.exec_cmd(codex .. " resume --last"))
 bind("telegram", "Apps|Telegram", mainMod .. " + U",      hl.dsp.exec_cmd(appEnv .. "Telegram"))
 bind("close", "Windows|Close window", mainMod .. " + Q",      hl.dsp.window.close())
 bind("kill", "Windows|Force kill window", mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd("~/.config/hypr/scripts/hard-kill.sh"))

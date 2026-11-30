@@ -1,18 +1,34 @@
 #!/usr/bin/env python3
 # Prints one character per typing key press on any keyboard, for typing sounds:
 # "e" for enter, "b" for space, backspace, delete and tab, "k" for the rest.
-# Arrows, Esc, F-keys and shortcuts are not typing and stay quiet. Which key it was is never printed.
+# Arrows, Esc, F-keys and shortcuts stay quiet, except Ctrl+Backspace.
+# Backspace repeats also produce sound. Which key it was is never printed.
 # Needs read access to /dev/input (the "input" group).
-import os, re, select, struct, sys, time
+import json, os, re, select, struct, subprocess, sys, time
 
 EVENT = struct.Struct("llHHi")
 ENTER = {28, 96}
 BIG = {14, 15, 57, 111}  # backspace, tab, space, delete
 # Letters, digits, punctuation and the keypad
 TYPING = set(range(2, 14)) | set(range(16, 28)) | set(range(30, 42)) | set(range(43, 54)) | {55, 86, 98} | set(range(71, 84)) | ENTER | BIG
-# Ctrl, Alt, Super: these and anything pressed with them are shortcuts, not typing
+# Ctrl, Alt, Super: shortcuts stay quiet except Ctrl+Backspace.
+CTRL = {29, 97}
 MODS = {29, 97, 56, 100, 125, 126}
 held = set()
+# Wayland clients repeat keys according to Hyprland, not the kernel's EV_KEY repeat.
+def repeat_settings():
+    try:
+        delay = json.loads(subprocess.check_output(["hyprctl", "-j", "getoption", "input:repeat_delay"], timeout=2))["int"]
+        rate = json.loads(subprocess.check_output(["hyprctl", "-j", "getoption", "input:repeat_rate"], timeout=2))["int"]
+        return max(0, delay) / 1000, max(0, rate)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return 0.6, 25
+
+repeat_delay, repeat_rate = repeat_settings()
+# Sound every second deletion at the default 25 Hz, without changing typing speed.
+repeat_interval = (max(1, round(repeat_rate * 0.08)) / repeat_rate) if repeat_rate else 0
+backspace_held = False
+next_backspace_sound = None
 
 
 def keyboards():
@@ -45,7 +61,8 @@ while True:
     if not fds:
         time.sleep(5)
         continue
-    ready, _, _ = select.select(list(fds), [], [], 5)
+    timeout = 5 if next_backspace_sound is None else max(0, min(5, next_backspace_sound - time.monotonic()))
+    ready, _, _ = select.select(list(fds), [], [], timeout)
     for fd in ready:
         try:
             data = os.read(fd, EVENT.size * 64)
@@ -63,8 +80,24 @@ while True:
                     held.add(code)
                 else:
                     held.discard(code)
-            elif value == 1 and not held and code in TYPING:
+            elif code == 14:
+                if value == 0:
+                    backspace_held = False
+                    next_backspace_sound = None
+                elif value == 1:
+                    backspace_held = True
+                    next_backspace_sound = time.monotonic() + repeat_delay if repeat_rate else None
+                    if not held or held <= CTRL:
+                        out += "b"
+            elif value == 1 and code in TYPING and not held:
                 out += "e" if code in ENTER else "b" if code in BIG else "k"
         if out:
             sys.stdout.write(out + "\n")
             sys.stdout.flush()
+    if backspace_held and next_backspace_sound is not None and time.monotonic() >= next_backspace_sound:
+        if not held or held <= CTRL:
+            sys.stdout.write("b\n")
+            sys.stdout.flush()
+        now = time.monotonic()
+        while next_backspace_sound <= now:
+            next_backspace_sound += repeat_interval
