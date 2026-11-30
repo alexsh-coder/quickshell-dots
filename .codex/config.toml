@@ -1,0 +1,14 @@
+model = "gpt-6.1-terra"
+model_reasoning_effort = "medium"
+[tui]
+screen_reader_detection_done = true
+status_line = ["model-with-reasoning", "context-used", "five-hour-limit", "weekly-limit"]
+status_line_use_colors = false
+status_line_provider = { server = "limit-statusline", tool = "statusline" }
+
+[features]
+tui_extensions_statusline = true
+
+[mcp_servers.limit-statusline]
+command = "sh"
+args = ["-c", 'exec python3 "$HOME/.codex/scripts/statusline.py"']

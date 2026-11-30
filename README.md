@@ -164,6 +164,32 @@ Your own aliases go to `~/.bashrc.local`, it is sourced at the end. Font size pe
 machine goes to `~/.config/kitty/machine.conf` (e.g. `font_size 16.0` on a 4K
 screen), it is not tracked.
 
+### Codex and Claude Code
+
+Portable settings and status-line scripts live in `.codex/` and `.claude/`.
+Install them on each machine after cloning this repo:
+
+```sh
+~/dotfiles/extras/ai-config/install.sh
+```
+
+The installer links individual files into `~/.codex` and `~/.claude`, backing up
+existing files with a timestamp. It leaves authentication, history and sessions
+on each machine. Existing app settings in those files are replaced by the shared
+versions; review the backups for machine-specific options. Changes made by the
+apps to linked settings become changes in this repo, so commit and push them to
+share, then pull on the other machine. Review diffs before committing: never add
+credentials or tokens. Restart the apps after pulling configuration changes.
+
+Both status lines show model, context and usage limits; the Codex line also shows
+reset timers. They require Python 3 and `jq` respectively. Codex's status-line
+extension must be supported by the installed version.
+
+In kitty, `Ctrl+V` (the physical V key, `м` in the Russian layout) sends
+the same control character in both layouts, including to Codex. Reload kitty's
+configuration or open a new window after pulling the binding. The rest of the
+desktop shortcuts are listed in [Keys](#keys).
+
 ### Wallpapers
 
 Each folder inside `~/Pictures/Wallpapers` (images) and `~/Videos/Wallpapers`
