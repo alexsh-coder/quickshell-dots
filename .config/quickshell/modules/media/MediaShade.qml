@@ -3,7 +3,6 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
-import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
@@ -21,26 +20,34 @@ Scope {
     readonly property bool seekable: (player?.canSeek ?? false) && (player?.positionSupported ?? false) && length > 0
     readonly property string art: Art.local(player?.trackArtUrl ?? "")
     readonly property string lyric: Lyrics.player === player ? (Lyrics.lines[Lyrics.index]?.text ?? "") : ""
-    readonly property PwNode sink: Pipewire.defaultAudioSink
-    readonly property real volume: Math.max(0, Math.min(1, sink?.audio?.volume ?? 0))
-    readonly property bool muted: sink?.audio?.muted ?? false
-
-    PwObjectTracker { objects: [root.sink] }
+    readonly property bool canSetVolume: (player?.volumeSupported ?? false) && (player?.canControl ?? false)
+    readonly property real volume: Math.max(0, Math.min(1, canSetVolume ? (player?.volume ?? 0) : 0))
+    readonly property bool muted: volume === 0
+    property real restoreVolume: 0.5
 
     function setVolume(value, dragging = false) {
-        const audio = sink?.audio;
-        if (!audio)
+        if (!canSetVolume)
             return;
 
         const next = Math.max(0, Math.min(1, value));
         const changed = Math.abs(next - volume) >= 0.005;
         const tick = dragging ? Math.round(next * 20) !== Math.round(volume * 20) : changed;
-        if (changed)
-            audio.volume = next;
-        if (dragging && audio.muted)
-            audio.muted = false;
+        if (next !== player.volume)
+            player.volume = next;
         if (tick)
             Sfx.play("slide", 45);
+    }
+
+    function toggleMute() {
+        if (!canSetVolume)
+            return;
+
+        if (muted) {
+            player.volume = restoreVolume;
+        } else {
+            restoreVolume = volume;
+            player.volume = 0;
+        }
     }
 
     // Black and white along with a B&W, Invertible or bw-mode wallpaper
@@ -55,6 +62,8 @@ Scope {
 
     // MprisPlayer.position is computed on read, so it is sampled
     property real position: 0
+    property real seekPreview: -1
+    readonly property real displayedPosition: seekPreview >= 0 ? seekPreview * length : position
 
     // Spotify's queue replaces the player in the middle of the shade
     property bool queue: false
@@ -78,7 +87,11 @@ Scope {
         return h ? h + ":" + String(m).padStart(2, "0") + ":" + sec : m + ":" + sec;
     }
 
-    onPlayerChanged: sync()
+    onPlayerChanged: {
+        restoreVolume = 0.5;
+        seekPreview = -1;
+        sync();
+    }
 
     IpcHandler {
         target: "mediashade"
@@ -99,7 +112,10 @@ Scope {
     Connections {
         target: root.player
         function onPositionChanged() { root.sync(); }
-        function onPostTrackChanged() { root.sync(); }
+        function onPostTrackChanged() {
+            root.seekPreview = -1;
+            root.sync();
+        }
     }
 
     DropShade {
@@ -188,7 +204,7 @@ Scope {
                     drop.hide();
                 else if (event.key === Qt.Key_Space && p?.canTogglePlaying)
                     p.togglePlaying();
-                else if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                else if (root.canSetVolume && ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
                     const step = event.key === Qt.Key_Up ? 1 : -1;
                     volumeControl.reveal();
                     root.setVolume((Math.round(root.volume * 100) + step) / 100);
@@ -229,8 +245,8 @@ Scope {
                 RectangularShadow {
                     anchors.fill: parent
                     radius: 28
-                    blur: 72
-                    spread: 4
+                    blur: 72 + 56 * root.glowPulse
+                    spread: 4 + 20 * root.glowPulse
                     color: Theme.accent
                     opacity: 0.18 + 0.26 * root.glowPulse
                 }
@@ -330,7 +346,7 @@ Scope {
 
                     width: parent.width
                     height: 16
-                    readonly property real frac: root.length > 0 ? Math.min(1, root.position / root.length) : 0
+                    readonly property real frac: root.length > 0 ? Math.min(1, root.displayedPosition / root.length) : 0
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
@@ -368,28 +384,45 @@ Scope {
 
                         // Ticks like a slider, only when the spot really moves
                         property real lastTick: -1
-                        function seek(x) {
-                            const v = Math.max(0, Math.min(1, (x - 6) / bar.width));
+                        function fractionAt(x) {
+                            return Math.max(0, Math.min(1, (x + anchors.margins) / bar.width));
+                        }
+                        function preview(x) {
+                            const v = fractionAt(x);
+                            root.seekPreview = v;
                             if (Math.abs(v - lastTick) >= 0.02) {
                                 lastTick = v;
                                 Sfx.play("slide", 45);
                             }
-                            root.seekTo(v);
                         }
                         anchors.fill: parent
                         anchors.margins: -6
                         hoverEnabled: true
-                        enabled: root.seekable
+                        enabled: drop.open && root.seekable
                         cursorShape: Qt.PointingHandCursor
-                        onPressed: mouse => seek(mouse.x)
-                        onPositionChanged: mouse => { if (pressed) seek(mouse.x); }
+                        onPressed: mouse => {
+                            lastTick = -1;
+                            preview(mouse.x);
+                        }
+                        onPositionChanged: mouse => {
+                            if (pressed && root.seekPreview >= 0)
+                                preview(mouse.x);
+                        }
+                        onReleased: mouse => {
+                            if (root.seekPreview >= 0) {
+                                root.seekTo(fractionAt(mouse.x));
+                                root.seekPreview = -1;
+                            }
+                        }
+                        onCanceled: root.seekPreview = -1
+                        onEnabledChanged: if (!enabled) root.seekPreview = -1
                     }
                 }
 
                 Label {
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
-                    text: root.fmt(root.position)
+                    text: root.fmt(root.displayedPosition)
                     font.pixelSize: 13
                     color: Theme.subtext
                 }
@@ -467,7 +500,7 @@ Scope {
         Item {
             id: volumeControl
 
-            readonly property bool active: drop.open && drop.landed && root.hasTrack && !root.queue && !!root.sink?.audio
+            readonly property bool active: drop.open && drop.landed && root.hasTrack && !root.queue && root.canSetVolume
             readonly property int percent: Math.round(root.volume * 100)
             readonly property real trackWidth: 280
             readonly property bool sliderReady: progress > 0.3
@@ -494,13 +527,6 @@ Scope {
                     hideSlider.restart();
             }
 
-            Binding {
-                target: OsdGate
-                property: "mediaShade"
-                value: true
-                when: volumeControl.active
-            }
-
             onActiveChanged: if (!active) {
                 hideSlider.stop();
                 hidePercent.stop();
@@ -525,10 +551,10 @@ Scope {
                 opacity: 0.75 * (1 - volumeControl.progress)
             }
 
-            // Reveal the fixed track through a centered clip, so the knob stays at its true position
+            // Include the side padding so the knob can overhang the track at either end.
             Item {
                 anchors.centerIn: parent
-                width: (volumeControl.trackWidth + 4) * volumeControl.progress
+                width: volumeControl.width * volumeControl.progress
                 height: 32
                 clip: true
                 opacity: volumeControl.progress
@@ -608,7 +634,7 @@ Scope {
                     if (dragging)
                         moveVolume(mouse.x);
                     else
-                        root.sink.audio.muted = !root.muted;
+                        root.toggleMute();
                 }
                 onPositionChanged: mouse => {
                     if (pressed && dragging)
