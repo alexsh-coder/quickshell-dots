@@ -6,7 +6,6 @@ import qs.services
 
 MouseArea {
     id: root
-    onContainsMouseChanged: if (containsMouse) Sfx.play("hover")
 
     required property DesktopEntry modelData
     required property int index
@@ -163,7 +162,7 @@ MouseArea {
         }
         if (!launcher.cursorMoved(root, mouse.x, mouse.y) || launcher.renaming)
             return;
-        ListView.view.currentIndex = index;
+        launcher.selectRow(ListView.view, index);
     }
     onClicked: event => {
         if (dragged)

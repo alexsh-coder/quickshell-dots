@@ -31,9 +31,9 @@ Singleton {
     // won't reload a theme under a name it has loaded
     readonly property bool followsAccent: tint === "accent" || selfColored
     readonly property string tintHex: tint || selfColored ? String(tints[tint] ?? Accent.cursorTarget).slice(1).toLowerCase() : ""
-    // Fluent v2 adds return animations. A fresh name also bypasses Hyprland's theme cache.
+    // Keep the new Hyprcursor copies distinct from the cached XCursor-only builds.
     function tintedTheme(hex) {
-        return "Tinted-" + hex + "-" + base + (base === "Rice-Fluent" ? "-v2" : "");
+        return "Tinted-" + hex + "-" + (base === "Rice-Fluent" ? "Hyprcursor-Rice-Fluent-v2" : base);
     }
     readonly property string theme: tintHex ? tintedTheme(tintHex) : fix ? "Fixed-" + base : base
     readonly property int size: Settings.get("cursor_size")
@@ -217,9 +217,14 @@ Singleton {
     function apply() {
         hideIdle();
         console.info("Cursor: applying", theme, size);
+        const name = JSON.stringify(theme);
         setcursor.command = ["sh", "-c", `for d in "$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons; do
-                [ -d "$d/$0/cursors" ] && exec hyprctl setcursor "$0" "$1" >/dev/null; done
-            echo "theme $0 not found" >&2; exit 3`, theme, String(size)];
+                [ -d "$d/$0/cursors" ] || continue
+                hyprctl setcursor "$0" "$1" >/dev/null || exit $?
+                exec hyprctl eval "$2" >/dev/null
+            done
+            echo "theme $0 not found" >&2; exit 3`, theme, String(size),
+            `hl.env("XCURSOR_THEME", ${name})\nhl.env("HYPRCURSOR_THEME", ${name})`];
         setcursor.running = true;
         Quickshell.execDetached(["sh", "-c", `
             t="$1" s="$2"

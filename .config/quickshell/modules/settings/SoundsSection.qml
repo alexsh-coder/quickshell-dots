@@ -176,12 +176,26 @@ Column {
                                             color: Theme.surface
 
                                             ValueSlider {
-                                                anchors.centerIn: parent
-                                                width: 234
+                                                id: volumeSlider
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: 8
+                                                anchors.right: volumeReset.left
+                                                anchors.rightMargin: 8
+                                                anchors.verticalCenter: parent.verticalCenter
                                                 from: 0; to: 1; step: 0.01
                                                 value: Sfx.eventVolume(ev.modelData)
                                                 format: v => Math.round(v * 100) + "%"
                                                 onMoved: v => Sfx.setEventVolume(ev.modelData, v)
+                                            }
+
+                                            RoundButton {
+                                                id: volumeReset
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 4
+                                                icon: "restart_alt"
+                                                visible: volumeSlider.value !== Sfx.map[ev.modelData]
+                                                Accessible.name: "Reset volume to default"
+                                                onClicked: Sfx.setEventVolume(ev.modelData, Sfx.map[ev.modelData])
                                             }
                                         }
 

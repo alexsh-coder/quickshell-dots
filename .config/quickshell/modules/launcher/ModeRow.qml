@@ -6,7 +6,6 @@ import qs.services
 
 MouseArea {
     id: root
-    onContainsMouseChanged: if (containsMouse) Sfx.play("hover")
     onReleased: if (containsMouse) Sfx.tap("click")
 
     required property var modelData
@@ -17,7 +16,7 @@ MouseArea {
     hoverEnabled: true
     onPositionChanged: mouse => {
         if (launcher.cursorMoved(root, mouse.x, mouse.y))
-            ListView.view.currentIndex = index;
+            launcher.selectRow(ListView.view, index);
     }
     onClicked: launcher.activateItem(modelData, false)
 

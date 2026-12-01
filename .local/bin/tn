@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+app=telegram
+delay=0
+icon_override=
+message=()
+
+while (( $# )); do
+    case "$1" in
+        -h|--help)
+            cat <<'EOF'
+Usage: tn [-d SECONDS] [-a APP] [-i ICON] [TITLE [BODY]]
+
+Send a local test notification. Defaults to Telegram and "Test message".
+  -d, --delay SECONDS  Wait before sending, e.g. 3 or 0.5
+  -a, --app APP        App alias or desktop ID, e.g. firefox or org.telegram.desktop
+  -i, --icon ICON      Override the icon with a theme name or absolute path
+  -h, --help           Show this help
+EOF
+            exit 0
+            ;;
+        -d|--delay|-a|--app|-i|--icon)
+            if (( $# < 2 )) || [[ -z $2 || $2 == -* ]]; then
+                printf 'tn: %s requires a value\n' "$1" >&2
+                exit 2
+            fi
+            case "$1" in
+                -d|--delay) delay=$2 ;;
+                -a|--app) app=$2 ;;
+                -i|--icon) icon_override=$2 ;;
+            esac
+            shift 2
+            ;;
+        --)
+            shift
+            message+=("$@")
+            break
+            ;;
+        -*)
+            printf 'tn: unknown option %s (see tn --help)\n' "$1" >&2
+            exit 2
+            ;;
+        *)
+            message+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ ! $delay =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    printf 'tn: delay must be a non-negative number of seconds\n' >&2
+    exit 2
+fi
+if (( ${#message[@]} > 2 )); then
+    printf 'tn: expected a title and optional body (quote text containing spaces)\n' >&2
+    exit 2
+fi
+if (( ${#message[@]} == 0 )); then
+    message=('Test message')
+fi
+
+case "${app,,}" in
+    telegram|telegram-desktop|org.telegram.desktop|org.telegram.desktop.desktop)
+        desktop_id=org.telegram.desktop
+        app_name=Telegram
+        icon=org.telegram.desktop
+        ;;
+    chrome|google-chrome)
+        desktop_id=com.google.Chrome
+        app_name='Google Chrome'
+        icon=google-chrome
+        ;;
+    spotify)
+        desktop_id=spotify-launcher
+        app_name=Spotify
+        icon=spotify-launcher
+        ;;
+    *)
+        desktop_id=${app%.desktop}
+        app_name=$app
+        icon=$desktop_id
+        ;;
+esac
+
+data_dirs="${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+IFS=: read -r -a data_dirs <<< "$data_dirs"
+for dir in "${data_dirs[@]}"; do
+    desktop_file="$dir/applications/$desktop_id.desktop"
+    [[ $dir == /* && $desktop_id != */* && -r $desktop_file ]] || continue
+    in_desktop_entry=false
+    while IFS= read -r line; do
+        case "$line" in
+            '[Desktop Entry]') in_desktop_entry=true ;;
+            '['*']') if "$in_desktop_entry"; then break; fi ;;
+            Name=*) if "$in_desktop_entry"; then app_name=${line#Name=}; fi ;;
+            Icon=*) if "$in_desktop_entry"; then icon=${line#Icon=}; fi ;;
+        esac
+    done < "$desktop_file"
+    break
+done
+
+sleep "$delay"
+exec notify-send -a "$app_name" -i "${icon_override:-$icon}" \
+    -h "string:desktop-entry:$desktop_id" -- "${message[@]}"

@@ -153,6 +153,13 @@ Scope {
         return mouseActive;
     }
 
+    function selectRow(view, index) {
+        if (!open || !view.visible || index === view.currentIndex || index < 0 || index >= view.count)
+            return;
+        view.currentIndex = index;
+        Sfx.play("hover", 25);
+    }
+
     function hide() {
         closeMenu();
         commitRename();
@@ -318,7 +325,7 @@ Scope {
             return;
         ids.splice(j, 0, ids.splice(i, 1)[0]);
         savePinOrder(ids);
-        resultsView.currentIndex = j;
+        selectRow(resultsView, j);
     }
 
     function startDrag(entry, index) {
@@ -332,7 +339,7 @@ Scope {
     // top: where the dragged row's top would be, in list content coordinates
     function dragTo(top) {
         dragTop = Math.max(0, Math.min(top, (shownPins.length - 1) * rowHeight));
-        resultsView.currentIndex = dragSlot;
+        selectRow(resultsView, dragSlot);
     }
 
     // How far a row steps aside to open the slot the dragged pin hovers over
@@ -367,8 +374,11 @@ Scope {
         const isP = event.key === Qt.Key_P || event.nativeScanCode === 33;
         const isH = event.key === Qt.Key_H || event.nativeScanCode === 43;
         const shift = event.modifiers & Qt.ShiftModifier;
+        const up = event.key === Qt.Key_Up;
+        const down = event.key === Qt.Key_Down;
+        const navigate = up || down || event.key === Qt.Key_Tab;
 
-        if ([Qt.Key_Up, Qt.Key_Down, Qt.Key_Tab].includes(event.key))
+        if (navigate)
             mouseActive = false;
 
         if (menuOpen) {
@@ -380,10 +390,8 @@ Scope {
             hide();
         } else if (mode && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
             activateItem(modeView.currentItem?.modelData ?? null, ctrl);
-        } else if (mode && (event.key === Qt.Key_Down || event.key === Qt.Key_Tab)) {
-            modeView.incrementCurrentIndex();
-        } else if (mode && event.key === Qt.Key_Up) {
-            modeView.decrementCurrentIndex();
+        } else if (mode && navigate) {
+            selectRow(modeView, modeView.currentIndex + (up ? -1 : 1));
         } else if (mode) {
             return;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -401,12 +409,10 @@ Scope {
             showHidden = !showHidden;
         } else if (ctrl && isH) {
             toggleHidden(resultsView.currentItem?.modelData ?? null);
-        } else if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
-            movePin(resultsView.currentItem?.modelData, event.key === Qt.Key_Up ? -1 : 1);
-        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-            resultsView.incrementCurrentIndex();
-        } else if (event.key === Qt.Key_Up) {
-            resultsView.decrementCurrentIndex();
+        } else if (ctrl && (up || down)) {
+            movePin(resultsView.currentItem?.modelData, up ? -1 : 1);
+        } else if (navigate) {
+            selectRow(resultsView, resultsView.currentIndex + (up ? -1 : 1));
         } else {
             return;
         }
@@ -671,7 +677,6 @@ Scope {
 
                 ListView {
                     id: resultsView
-                    onCurrentIndexChanged: if (root.open) Sfx.play("hover", 25)
 
                     width: parent.width
                     // "=" means math only, the app list steps aside

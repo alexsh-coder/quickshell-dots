@@ -218,8 +218,14 @@ Singleton {
         if (!file.loaded || !luaFile.ready)
             return;
         const text = luaText();
-        if (text === luaFile.text())
+        const previous = luaFile.text();
+        if (text === previous)
             return;
+        // Cursor.apply() already changes the live theme. Keep its saved value for
+        // Hyprland's next start without reloading the compositor on every accent.
+        const cursorThemeLine = /^    cursor_theme = .*,\n/m;
+        if (text.replace(cursorThemeLine, "") !== previous.replace(cursorThemeLine, ""))
+            luaFile.reloadNeeded = true;
         luaFile.setText(text);
     }
 
@@ -248,6 +254,7 @@ Singleton {
         id: luaFile
 
         property bool ready: false
+        property bool reloadNeeded: false
 
         path: root.luaPath
         printErrors: false
@@ -259,7 +266,12 @@ Singleton {
             ready = true;
             root.sync();
         }
-        onSaved: reload.running = true
+        onSaved: {
+            if (reloadNeeded) {
+                reloadNeeded = false;
+                reload.running = true;
+            }
+        }
     }
 
     FileView {

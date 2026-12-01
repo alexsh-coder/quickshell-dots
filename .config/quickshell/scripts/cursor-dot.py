@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal dot cursors in the accent color, as XCursor themes in ~/.local/share/icons.
+"""Accent-colored cursor themes in ~/.local/share/icons.
 
 Usage: cursor-dot.py '#rrggbb' [names...] [--as NAME]   builds (only the named ones of) Rice-Dot, Rice-Ring and Rice-Fluent
 (--as: the one named, under another name; printed when done)
@@ -7,16 +7,18 @@ Usage: cursor-dot.py '#rrggbb' [names...] [--as NAME]   builds (only the named o
 Fluent has animations from the dot to each shape and back. The cursorshape plugin
 selects the return animation when the pointer leaves a shape.
 """
-import os
+from io import BytesIO
 import shutil
 import struct
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 from PIL import Image, ImageDraw
 
 ICONS = Path.home() / ".local/share/icons"
 SIZES = [24, 28, 32, 36, 40, 48, 56, 64, 72, 96]
+HYPRCURSOR_SIZE = 64
 SS = 4
 FRAMES = 12
 
@@ -203,15 +205,20 @@ def pop(size, accent, shape, f):
                 b[5] if len(b) > 5 else 0)
 
 
-def xcursor(draw, nframes=1, delay=50, last=None):
-    chunks = []
+def cursor_frames(draw, nframes, delay, last):
     for size in SIZES:
-        for f in range(nframes):
-            im = draw(size, f)
-            r, g, b, a = im.convert("RGBa").split()
-            px = Image.merge("RGBA", (b, g, r, a)).tobytes()
-            chunks.append((size, struct.pack("<9I", 36, 0xfffd0002, size, 1, size, size, size // 2, size // 2,
-                                             (last if last and f == nframes - 1 else delay) if nframes > 1 else 0) + px))
+        for frame in range(nframes):
+            duration = (last if last and frame == nframes - 1 else delay) if nframes > 1 else 0
+            yield size, draw(size, frame), duration
+
+
+def xcursor(frames):
+    chunks = []
+    for size, image, delay in frames:
+        r, g, b, a = image.convert("RGBa").split()
+        pixels = Image.merge("RGBA", (b, g, r, a)).tobytes()
+        header = struct.pack("<9I", 36, 0xfffd0002, size, 1, size, size, size // 2, size // 2, delay)
+        chunks.append((size, header + pixels))
     out = [struct.pack("<4sIII", b"Xcur", 16, 0x10000, len(chunks))]
     pos = 16 + 12 * len(chunks)
     for size, data in chunks:
@@ -220,34 +227,54 @@ def xcursor(draw, nframes=1, delay=50, last=None):
     return b"".join(out + [d for _, d in chunks])
 
 
+def hyprcursor(directory, names, frames):
+    # One archive per shape. Aliases share the loaded frames in Hyprland.
+    # Hyprcursor scales these frames to the output and reads every PNG when loading a theme.
+    meta = ["resize_algorithm = bilinear", "hotspot_x = 0.5", "hotspot_y = 0.5"]
+    meta.extend(f"define_override = {name}" for name in names[1:])
+    with ZipFile(directory / f"{names[0]}.hlc", "w") as archive:
+        for index, (size, image, delay) in enumerate(frames):
+            filename = f"{index}.png"
+            png = BytesIO()
+            image.save(png, format="PNG", compress_level=1)
+            archive.writestr(filename, png.getvalue())
+            meta.append(f"define_size = {size}, {filename}, {delay}" if delay else
+                        f"define_size = {size}, {filename}")
+        archive.writestr("meta.hl", "\n".join(meta) + "\n")
+
+
 def build(name, style, accent):
     tmp = ICONS / f".{name}.new"
     shutil.rmtree(tmp, ignore_errors=True)
     cur = tmp / "cursors"
     cur.mkdir(parents=True)
     if style == "fluent":
+        native = tmp / "hyprcursors"
+        native.mkdir()
+        (tmp / "manifest.hl").write_text(f"name = {name}\ncursors_directory = hyprcursors\n")
         rest = [n for n in POINTER if not any(n in v for v in FLUENT.values())]
         shapes = [("hand", HAND), ("text", TEXT)] + list(FLUENT.items())
-        still = xcursor(lambda s, f: morph(s, accent, "dot", "dot", 0))
-        groups = [(rest + ["return_" + n for n in rest + WAIT], still)]
+        groups = [(rest + ["return_" + n for n in rest + WAIT], lambda s, f: morph(s, accent, "dot", "dot", 0), 1, 0, None)]
         for shape, names in shapes:
-            groups.append((names, xcursor(lambda s, f: morph(s, accent, "dot", shape, f), MORPH, 16, HOLD)))
+            groups.append((names, lambda s, f, shape=shape: morph(s, accent, "dot", shape, f), MORPH, 16, HOLD))
             groups.append((["return_" + n for n in names],
-                           xcursor(lambda s, f: morph(s, accent, shape, "dot", f), MORPH, 16, HOLD)))
+                           lambda s, f, shape=shape: morph(s, accent, shape, "dot", f), MORPH, 16, HOLD))
         # pop_<name>: the press bounce, set by the cursorshape Hyprland plugin
-        bounce = lambda to: xcursor(lambda s, f: pop(s, accent, to, f), POP, 16, HOLD)
-        groups += [(["pop_" + n for n in names], bounce(shape))
+        groups += [(["pop_" + n for n in names], lambda s, f, shape=shape: pop(s, accent, shape, f), POP, 16, HOLD)
                    for shape, names in [("dot", rest)] + shapes]
     else:
-        groups = [(POINTER, xcursor(lambda s, f: dot(s, accent, style))),
-                  (HAND, xcursor(lambda s, f: dot(s, accent, style, big=True))),
-                  (TEXT, xcursor(lambda s, f: bar(s, accent)))]
+        groups = [(POINTER, lambda s, f: dot(s, accent, style), 1, 0, None),
+                  (HAND, lambda s, f: dot(s, accent, style, big=True), 1, 0, None),
+                  (TEXT, lambda s, f: bar(s, accent), 1, 0, None)]
     groups += [(WAIT + (["pop_" + n for n in WAIT] if style == "fluent" else []),
-                xcursor(lambda s, f: spinner(s, accent, f), FRAMES, 60))]
-    for names, data in groups:
-        (cur / names[0]).write_bytes(data)
+                lambda s, f: spinner(s, accent, f), FRAMES, 60, None)]
+    for names, draw, count, delay, last in groups:
+        frames = list(cursor_frames(draw, count, delay, last))
+        (cur / names[0]).write_bytes(xcursor(frames))
         for n in names[1:]:
             (cur / n).symlink_to(names[0])
+        if style == "fluent":
+            hyprcursor(native, names, (frame for frame in frames if frame[0] == HYPRCURSOR_SIZE))
     (tmp / "index.theme").write_text(f"[Icon Theme]\nName={name}\nComment=Rice {style} cursor\n")
     final = ICONS / name
     old = ICONS / f".{name}.old"
