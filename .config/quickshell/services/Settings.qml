@@ -86,7 +86,7 @@ Singleton {
 
     // Shell settings with a reset button in the settings window; "hypr:<key>" names a Hyprland one
     readonly property var defaults: ({
-        vpnEnabled: false,
+        vpnEnabled: true,
         speedProvider: "speedtest",
         panelScale: 1,
         motion: "m3",
@@ -304,7 +304,7 @@ Singleton {
             property string motion: "m3"
             property int nightTemp: 4000
             property bool ecoOnBattery: false
-            property bool vpnEnabled: false
+            property bool vpnEnabled: true
             property string speedProvider: "speedtest"
             // LAN address of the other machine, read by scripts like vnc-linux
             property string remoteHost: ""
