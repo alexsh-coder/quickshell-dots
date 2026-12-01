@@ -31,6 +31,18 @@ backspace_held = False
 next_backspace_sound = None
 
 
+KEY_Q, KEY_A, KEY_SPACE = 16, 30, 57
+
+
+def key_bits(block):
+    # The B: KEY= bitmap as one integer, bit n = key code n (words are listed high to low)
+    m = re.search(r"B: KEY=(.*)", block)
+    value = 0
+    for word in (m.group(1).split() if m else []):
+        value = (value << 64) | int(word, 16)
+    return value
+
+
 def keyboards():
     found = set()
     try:
@@ -38,10 +50,11 @@ def keyboards():
     except OSError:
         return found
     for block in text.split("\n\n"):
-        ev = re.search(r"B: EV=(\w+)", block)
         handlers = re.search(r"H: Handlers=(.*)", block)
-        # Keys plus LEDs and repeat: a real keyboard, not a power button or a mouse
-        if ev and handlers and int(ev.group(1), 16) & 0x120013 == 0x120013:
+        keys = key_bits(block)
+        # Letters and space: a real keyboard, not a power button, PC speaker or mouse.
+        # Not LEDs: a keyboard can send its keys on an interface without LEDs.
+        if handlers and all(keys >> k & 1 for k in (KEY_Q, KEY_A, KEY_SPACE)):
             for h in handlers.group(1).split():
                 if h.startswith("event"):
                     found.add("/dev/input/" + h)
