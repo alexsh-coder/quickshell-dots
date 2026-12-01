@@ -280,6 +280,7 @@ Singleton {
     }
 
 
+    property var specialWorkspaceByMonitor: ({})
     Connections {
         target: Hyprland
         function onRawEvent(event) {
@@ -287,6 +288,13 @@ Singleton {
                 root.play("winOpen", 120);
             else if (event.name === "closewindow")
                 root.play("winClose", 120);
+            else if (event.name === "activespecialv2") {
+                const id = Number(event.data.slice(0, event.data.indexOf(",")));
+                const monitor = event.data.slice(event.data.lastIndexOf(",") + 1);
+                const workspaces = Object.assign({}, root.specialWorkspaceByMonitor);
+                workspaces[monitor] = id;
+                root.specialWorkspaceByMonitor = workspaces;
+            }
         }
     }
 
@@ -296,11 +304,17 @@ Singleton {
         const rest = typingPanels.filter(p => p !== panel);
         typingPanels = on ? rest.concat(panel) : rest;
     }
-    // Keys only count as typing with somewhere to type into: a window on the focused workspace, or a shell panel
-    readonly property bool canType: !!(typingPanels.length > 0
-        || (Hyprland.activeToplevel && Hyprland.activeToplevel.workspace === Hyprland.focusedWorkspace))
+    // The focused monitor can show both its normal workspace and a scratchpad.
+    readonly property bool canType: {
+        if (typingPanels.length > 0)
+            return true;
+        const workspace = Hyprland.activeToplevel?.workspace;
+        const monitor = Hyprland.focusedMonitor;
+        const specialId = specialWorkspaceByMonitor[monitor?.name] ?? monitor?.lastIpcObject.specialWorkspace?.id;
+        return !!workspace && (workspace === Hyprland.focusedWorkspace || workspace.id === specialId);
+    }
 
-    // Key presses and paced, compositor-timed Backspace repeats; only the sound category comes through
+    // Key presses and paced repeats; only the sound category comes through
     Process {
         running: root.on && root.enabled("typing")
         command: ["python3", Quickshell.shellDir + "/scripts/keytap.py"]

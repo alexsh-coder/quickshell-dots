@@ -2,19 +2,32 @@
 # Prints one character per typing key press on any keyboard, for typing sounds:
 # "e" for enter, "b" for space, backspace, delete and tab, "k" for the rest.
 # Arrows, Esc, F-keys and shortcuts stay quiet, except Ctrl+Backspace.
-# Backspace repeats also produce sound. Which key it was is never printed.
+# Held characters and Backspace repeat after the compositor's delay.
+# Which key it was is never printed.
 # Needs read access to /dev/input (the "input" group).
 import json, os, re, select, struct, subprocess, sys, time
 
 EVENT = struct.Struct("llHHi")
 ENTER = {28, 96}
-BIG = {14, 15, 57, 111}  # backspace, tab, space, delete
+BACKSPACE = 14
+BIG = {BACKSPACE, 15, 57, 111}  # backspace, tab, space, delete
 # Letters, digits, punctuation and the keypad
 TYPING = set(range(2, 14)) | set(range(16, 28)) | set(range(30, 42)) | set(range(43, 54)) | {55, 86, 98} | set(range(71, 84)) | ENTER | BIG
+REPEATING = TYPING - ENTER - {15, 111}  # Tab and Delete only sound on press.
 # Ctrl, Alt, Super: shortcuts stay quiet except Ctrl+Backspace.
 CTRL = {29, 97}
 MODS = {29, 97, 56, 100, 125, 126}
-held = set()
+held_mods = set()
+
+
+def allows_sound(code):
+    return not held_mods or (code == BACKSPACE and all(mod in CTRL for _, mod in held_mods))
+
+
+def sound_for(code):
+    return "e" if code in ENTER else "b" if code in BIG else "k"
+
+
 # Wayland clients repeat keys according to Hyprland, not the kernel's EV_KEY repeat.
 def repeat_settings():
     try:
@@ -25,10 +38,10 @@ def repeat_settings():
         return 0.6, 25
 
 repeat_delay, repeat_rate = repeat_settings()
-# Sound every second deletion at the default 25 Hz, without changing typing speed.
+# Sound every second repeat at the default 25 Hz, without changing typing speed.
 repeat_interval = (max(1, round(repeat_rate * 0.08)) / repeat_rate) if repeat_rate else 0
-backspace_held = False
-next_backspace_sound = None
+repeat_key = None
+next_repeat = None
 
 
 KEY_Q, KEY_A, KEY_SPACE = 16, 30, 57
@@ -74,7 +87,7 @@ while True:
     if not fds:
         time.sleep(5)
         continue
-    timeout = 5 if next_backspace_sound is None else max(0, min(5, next_backspace_sound - time.monotonic()))
+    timeout = 5 if next_repeat is None else max(0, min(5, next_repeat - time.monotonic()))
     ready, _, _ = select.select(list(fds), [], [], timeout)
     for fd in ready:
         try:
@@ -82,35 +95,38 @@ while True:
         except OSError:
             os.close(fd)
             del fds[fd]
+            held_mods = {key for key in held_mods if key[0] != fd}
+            if repeat_key is not None and repeat_key[0] == fd:
+                repeat_key = next_repeat = None
             continue
         out = ""
         for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
             _, _, type_, code, value = EVENT.unpack_from(data, i)
             if type_ != 1:
                 continue
+            key = fd, code
             if code in MODS:
                 if value:
-                    held.add(code)
+                    held_mods.add(key)
                 else:
-                    held.discard(code)
-            elif code == 14:
-                if value == 0:
-                    backspace_held = False
-                    next_backspace_sound = None
-                elif value == 1:
-                    backspace_held = True
-                    next_backspace_sound = time.monotonic() + repeat_delay if repeat_rate else None
-                    if not held or held <= CTRL:
-                        out += "b"
-            elif value == 1 and code in TYPING and not held:
-                out += "e" if code in ENTER else "b" if code in BIG else "k"
+                    held_mods.discard(key)
+            elif value == 0 and key == repeat_key:
+                repeat_key = next_repeat = None
+            elif value == 1 and code in TYPING:
+                audible = allows_sound(code)
+                if audible:
+                    out += sound_for(code)
+                if repeat_rate and code in REPEATING and (audible or code == BACKSPACE):
+                    repeat_key = key
+                    next_repeat = time.monotonic() + repeat_delay
         if out:
             sys.stdout.write(out + "\n")
             sys.stdout.flush()
-    if backspace_held and next_backspace_sound is not None and time.monotonic() >= next_backspace_sound:
-        if not held or held <= CTRL:
-            sys.stdout.write("b\n")
+    now = time.monotonic()
+    if next_repeat is not None and now >= next_repeat:
+        _, code = repeat_key
+        if allows_sound(code):
+            sys.stdout.write(sound_for(code) + "\n")
             sys.stdout.flush()
-        now = time.monotonic()
-        while next_backspace_sound <= now:
-            next_backspace_sound += repeat_interval
+        while next_repeat <= now:
+            next_repeat += repeat_interval
