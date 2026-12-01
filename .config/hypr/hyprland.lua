@@ -333,6 +333,39 @@ local function sync_vnc_passthrough()
 end
 
 bind("launcher", "Apps|App launcher", mainMod .. " + R",      hl.dsp.exec_cmd(menu))
+
+-- Numpad Enter acts as Space in Geometry Dash, including when held.
+do
+    local held_window
+
+    hl.bind("KP_Enter", function()
+        local window = hl.get_active_window()
+        if not window or window.class:lower() ~= "geometrydash.exe" then
+            return { ok = false }
+        end
+
+        local result = hl.dispatch(hl.dsp.send_key_state({ mods = "", key = "space", state = "down" }))
+        if result.ok then
+            held_window = window.address
+        end
+        return result
+    end, { auto_consuming = true, ignore_mods = true, description = "Geometry Dash: Numpad Enter as Space" })
+
+    hl.bind("KP_Enter", function()
+        if not held_window then
+            return { ok = false }
+        end
+
+        local target = held_window
+        held_window = nil
+        local window = hl.get_active_window()
+        if window and window.address == target then
+            return hl.dispatch(hl.dsp.send_key_state({ mods = "", key = "space", state = "up" }))
+        end
+        -- GLFW releases held keys when the game loses focus.
+    end, { auto_consuming = true, ignore_mods = true, release = true })
+end
+
 -- hl.bind("SUPER + Super_L", hl.dsp.exec_cmd(menu), { release = true })
 bind("vnc", "Apps|VNC to remote PC", mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("~/.local/bin/vnc-linux"))
 bind("terminal", "Apps|Terminal", mainMod .. " + T",      hl.dsp.exec_cmd(terminal))
@@ -495,6 +528,14 @@ hl.window_rule({
     match = { class = ".*" },
 
     suppress_event = "maximize",
+})
+
+hl.window_rule({
+    name = "geometry-dash-tiled",
+    match = { class = "(?i)^geometry[ _-]?dash(\\.exe)?$" },
+    tile = true,
+    suppress_event = "fullscreen fullscreenoutput maximize",
+    sync_fullscreen = false,
 })
 
 hl.window_rule({

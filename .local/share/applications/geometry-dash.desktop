@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Geometry Dash
+Comment=Launch Geometry Dash with Wine
+Exec=sh -c "cd ~/Games/GeometryDash && exec ./start.sh"
+TryExec=sh
+Icon=geometry-dash
+Terminal=false
+StartupWMClass=geometrydash.exe
+Categories=Game;ArcadeGame;
+Keywords=GeometryDash;GD;
