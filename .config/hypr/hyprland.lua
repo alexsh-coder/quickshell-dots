@@ -341,7 +341,8 @@ bind("browser", "Apps|Browser", mainMod .. " + W",      hl.dsp.exec_cmd("zen-bro
 bind("claude", "Apps|Claude Code", mainMod .. " + C",      hl.dsp.exec_cmd(terminal .. " -e " .. appEnv .. "claude" .. claudeArgs))
 bind("claudecont", "Apps|Claude Code (resume last)", mainMod .. " + SHIFT + C",      hl.dsp.exec_cmd(terminal .. " -e " .. appEnv .. "claude" .. claudeArgs .. " --continue"))
 -- Codex uses the physical C key in both English and Russian layouts.
-local codex = terminal .. " -e " .. appEnv .. "codex --dangerously-bypass-approvals-and-sandbox"
+-- --no-daemon: the system-wide codex is not a packaged install, so its background server refuses to start.
+local codex = terminal .. " -e " .. appEnv .. "codex --dangerously-bypass-approvals-and-sandbox --no-daemon"
 bind("codex", "Apps|Codex", mainMod .. " + CTRL + code:54", hl.dsp.exec_cmd(codex))
 bind("codex_resume", "Apps|Codex (resume last)", mainMod .. " + CTRL + SHIFT + code:54", hl.dsp.exec_cmd(codex .. " resume --last"))
 bind("telegram", "Apps|Telegram", mainMod .. " + U",      hl.dsp.exec_cmd(appEnv .. "Telegram"))
