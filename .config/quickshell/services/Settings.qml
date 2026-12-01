@@ -27,6 +27,7 @@ Singleton {
     property alias motion: adapter.motion
     property alias nightTemp: adapter.nightTemp
     property alias ecoOnBattery: adapter.ecoOnBattery
+    property alias speedProvider: adapter.speedProvider
     property alias remoteHost: adapter.remoteHost
     property alias remoteUser: adapter.remoteUser
     property alias cursorTrail: adapter.cursorTrail
@@ -84,6 +85,7 @@ Singleton {
 
     // Shell settings with a reset button in the settings window; "hypr:<key>" names a Hyprland one
     readonly property var defaults: ({
+        speedProvider: "speedtest",
         panelScale: 1,
         motion: "m3",
         nightTemp: 4000,
@@ -300,6 +302,7 @@ Singleton {
             property string motion: "m3"
             property int nightTemp: 4000
             property bool ecoOnBattery: false
+            property string speedProvider: "speedtest"
             // LAN address of the other machine, read by scripts like vnc-linux
             property string remoteHost: ""
             // ssh users on it, space separated, tried in order; empty = the local user name

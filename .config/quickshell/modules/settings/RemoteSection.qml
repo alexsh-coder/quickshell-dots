@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.config
 import qs.components
 import qs.services
@@ -9,7 +10,21 @@ Column {
 
     property bool shown: false
 
+    property string localIp
+
     spacing: 6
+
+    onShownChanged: if (shown) ipQuery.running = true
+    Component.onCompleted: ipQuery.running = true
+
+    // Source address of the default route: the LAN IP, not the VPN tunnel's
+    Process {
+        id: ipQuery
+        command: ["sh", "-c", "ip -4 route show default | grep -o 'src [0-9.]*' | head -1 | cut -d' ' -f2"]
+        stdout: StdioCollector {
+            onStreamFinished: root.localIp = text.trim()
+        }
+    }
 
     component Field: Rectangle {
         id: box
@@ -48,6 +63,27 @@ Column {
             color: Theme.subtext
             font.pixelSize: 13
             visible: !field.text && !field.activeFocus
+        }
+    }
+
+    SectionTitle { text: "This PC" }
+
+    SettingRow {
+        label: "Address"
+        hint: "LAN IP of this machine, to enter on the other one"
+
+        TextInput {
+            width: 200
+            height: 36
+            verticalAlignment: TextInput.AlignVCenter
+            horizontalAlignment: TextInput.AlignRight
+            readOnly: true
+            selectByMouse: true
+            text: root.localIp || "offline"
+            font.family: Theme.font
+            font.pixelSize: 13
+            color: root.localIp ? Theme.text : Theme.subtext
+            selectionColor: Qt.alpha(Theme.accent, 0.4)
         }
     }
 

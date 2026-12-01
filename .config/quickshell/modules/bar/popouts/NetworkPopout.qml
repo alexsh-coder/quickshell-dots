@@ -177,7 +177,7 @@ Item {
                 anchors.left: wifiIcon.right
                 anchors.leftMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Wi-Fi"
+                text: Net.ethernet ? "Ethernet" : "Wi-Fi"
                 font.pixelSize: 14
             }
 
@@ -284,12 +284,26 @@ Item {
             }
 
             Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.right: ethSpeed.left
+                anchors.rightMargin: 8
+                anchors.left: ethIcon.right
+                anchors.leftMargin: 85
                 anchors.verticalCenter: parent.verticalCenter
-                text: Net.ethernet ? (Net.wired.linkSpeed ? Net.wired.linkSpeed + " Mb/s" : "Connected") : "Not connected"
+                text: Net.speedTarget === "ethernet" && Net.speedTesting ? "Testing…" : Net.speedTarget === "ethernet" && Net.speedResult ? Net.speedResult : Net.ethernet ? "Connected" : "Not connected"
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
                 font.pixelSize: 12
                 color: Theme.subtext
+            }
+            IconButton {
+                id: ethSpeed
+                anchors.right: parent.right
+                anchors.rightMargin: 7
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Net.ethernet
+                icon: "speed"
+                accent: Net.speedTesting && Net.speedTarget === "ethernet"
+                onClicked: Net.testSpeed("ethernet")
             }
         }
 
@@ -425,6 +439,22 @@ Item {
                     font.pixelSize: 15
                     fill: 0
                     color: Theme.subtext
+                }
+
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.net.connected && Net.speedTarget === row.name && (Net.speedTesting || Net.speedResult !== "")
+                    text: Net.speedTesting ? "Testing…" : Net.speedResult
+                    font.pixelSize: 11
+                    color: Theme.subtext
+                }
+
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.net.connected
+                    icon: "speed"
+                    accent: Net.speedTesting && Net.speedTarget === row.name
+                    onClicked: Net.testSpeed(row.name)
                 }
 
                 // Disconnect, shown on the connected row

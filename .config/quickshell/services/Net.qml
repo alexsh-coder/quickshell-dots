@@ -25,6 +25,33 @@ Singleton {
     }
     readonly property bool ethernet: wired?.connected ?? false
     readonly property bool wifiOn: Networking.wifiEnabled
+    property string speedResult: ""
+    property string speedTarget: ""
+    readonly property bool speedTesting: speedTest.running
+
+    function testSpeed(target) {
+        if (speedTest.running)
+            return;
+        speedTarget = target;
+        speedResult = "";
+        speedTest.running = true;
+    }
+
+    Process {
+        id: speedTest
+        command: ["python3", Quickshell.shellDir + "/scripts/network-speed.py", Settings.speedProvider]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text);
+                    Net.speedResult = result.error || ("↓ " + result.download.toFixed(1) + "  ↑ " + result.upload.toFixed(1) + " Mb/s");
+                } catch (e) {
+                    Net.speedResult = "Test failed";
+                }
+            }
+        }
+        onExited: code => { if (code !== 0 && !Net.speedResult) Net.speedResult = "Test failed"; }
+    }
 
     // nf-md wifi_strength_outline, 1..4
     readonly property var levels: ["\u{f092f}", "\u{f091f}", "\u{f0922}", "\u{f0925}", "\u{f0928}"]
