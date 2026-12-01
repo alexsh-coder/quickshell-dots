@@ -28,6 +28,18 @@ Singleton {
     property string speedResult: ""
     property string speedTarget: ""
     readonly property bool speedTesting: speedTest.running
+    onSpeedResultChanged: {
+        if (speedResult)
+            speedResultTimer.restart();
+        else
+            speedResultTimer.stop();
+    }
+
+    Timer {
+        id: speedResultTimer
+        interval: 15000
+        onTriggered: Net.speedResult = ""
+    }
 
     function testSpeed(target) {
         if (speedTest.running)
