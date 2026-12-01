@@ -13,7 +13,12 @@ Singleton {
     readonly property string testUrl: "https://www.gstatic.com/generate_204"
 
     // The `vpn` helper and its sing-box unit aren't part of these dotfiles; without them VPN stays hidden
-    property bool available: false
+    property bool installed: false
+    readonly property bool available: Settings.vpnEnabled && installed
+    onAvailableChanged: if (available) {
+        loadSubs();
+        loadOffline();
+    }
     property bool on: false
     // Toggled but systemd hasn't caught up yet
     property bool busy: false
@@ -141,13 +146,7 @@ Singleton {
     Process {
         running: true
         command: ["sh", "-c", `command -v vpn && systemctl cat ${root.unit}`]
-        onExited: code => {
-            root.available = code === 0;
-            if (root.available) {
-                root.loadSubs();
-                root.loadOffline();
-            }
-        }
+        onExited: code => root.installed = code === 0
     }
 
     Process {

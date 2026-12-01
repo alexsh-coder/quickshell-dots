@@ -5,6 +5,19 @@ import qs.services
 Column {
     spacing: 6
 
+    SectionTitle { text: "VPN" }
+
+    SettingRow {
+        setting: "vpnEnabled"
+        label: "VPN integration"
+        hint: "Show VPN controls in the bar and quick settings"
+
+        Toggle {
+            checked: Settings.vpnEnabled
+            onToggled: Settings.vpnEnabled = !checked
+        }
+    }
+
     SectionTitle { text: "Internet speed" }
 
     SettingRow {
