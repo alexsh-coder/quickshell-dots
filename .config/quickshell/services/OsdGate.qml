@@ -7,8 +7,9 @@ import Quickshell
 Singleton {
     // The bar's volume popout is open
     property bool volumePanel: false
+    property bool mediaShade: false
 
-    readonly property bool volume: volumePanel || QuickSettings.open
+    readonly property bool volume: volumePanel || mediaShade || QuickSettings.open
     readonly property bool mic: QuickSettings.open
     readonly property bool brightness: QuickSettings.open
 }

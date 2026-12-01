@@ -4,9 +4,8 @@
 Usage: cursor-dot.py '#rrggbb' [names...] [--as NAME]   builds (only the named ones of) Rice-Dot, Rice-Ring and Rice-Fluent
 (--as: the one named, under another name; printed when done)
 
-Fluent morphs between shapes: each one is a short animation starting from the dot,
-whose last frame holds for an hour (Hyprland restarts it whenever the shape changes); the
-plain dot itself is still.
+Fluent has animations from the dot to each shape and back. The cursorshape plugin
+selects the return animation when the pointer leaves a shape.
 """
 import os
 import shutil
@@ -111,7 +110,7 @@ def blob(size, accent, w, h, fill, edge, extra=None, t=1, rot=0):
     c, w, h, p = s / 2, w * s / 2, h * s / 2, SS * 2
     d.rounded_rectangle((c - w - p, c - h - p, c + w + p, c + h + p), min(w, h) + p, fill=(10, 12, 16, 110))
     d.rounded_rectangle((c - w, c - h, c + w, c + h), min(w, h), fill=accent + (fill,),
-                        outline=accent + (255,) if edge else None, width=max(SS, round(s * 0.03)))
+                        outline=accent + (edge,), width=max(SS, round(s * 0.03)))
     if extra:
         extra(d, s, c, accent, t)
     if rot:
@@ -175,13 +174,21 @@ SHAPES = {"dot": (0.2, 0.2, 255, False),
                    anchor="mm", font_size=s * 0.34) if t > 0 else None)}
 
 
+def outline_alpha(shape):
+    return 255 if shape[3] else shape[2]
+
+
 def morph(size, accent, frm, to, f):
-    t = 1 - (1 - f / (MORPH - 1)) ** 3
+    p = f / (MORPH - 1)
+    returning = to == "dot"
+    t = p * p * (3 - 2 * p) if returning else 1 - (1 - p) ** 3
     a, b = SHAPES[frm], SHAPES[to]
     lerp = lambda i: a[i] + (b[i] - a[i]) * t
-    extra = b[4] if len(b) > 4 else None
-    return blob(size, accent, lerp(0), lerp(1), round(lerp(2)), b[3] if t > 0.5 else a[3],
-                extra, t, (b[5] if len(b) > 5 else 0))
+    shape, amount = (a, 1 - t) if returning else (b, t)
+    extra = shape[4] if len(shape) > 4 else None
+    rotation = shape[5] * amount if len(shape) > 5 else 0
+    edge = round(outline_alpha(a) * (1 - t) + outline_alpha(b) * t)
+    return blob(size, accent, lerp(0), lerp(1), round(lerp(2)), edge, extra, amount, rotation)
 
 
 POP = 10
@@ -192,7 +199,7 @@ def pop(size, accent, shape, f):
     x = f / (POP - 1)
     k = 1 + 0.45 * (x / 0.3 if x < 0.3 else 1 - ((x - 0.3) / 0.7) ** 0.7) if x < 1 else 1
     b = SHAPES[shape]
-    return blob(size, accent, b[0] * k, b[1] * k, b[2], b[3], b[4] if len(b) > 4 else None, 1,
+    return blob(size, accent, b[0] * k, b[1] * k, b[2], outline_alpha(b), b[4] if len(b) > 4 else None, 1,
                 b[5] if len(b) > 5 else 0)
 
 
@@ -219,17 +226,18 @@ def build(name, style, accent):
     cur = tmp / "cursors"
     cur.mkdir(parents=True)
     if style == "fluent":
-        # The plain dot holds still: Hyprland restarts an animation whenever the shape is set
-        # again (theme switches, windows re-setting it), and a shrink-in would jump each time
         rest = [n for n in POINTER if not any(n in v for v in FLUENT.values())]
-        anim = lambda to: xcursor(lambda s, f: morph(s, accent, "dot", to, f), MORPH, 16, HOLD)
-        groups = [(rest, xcursor(lambda s, f: morph(s, accent, "dot", "dot", 0))),
-                  (HAND, anim("hand")), (TEXT, anim("text"))]
-        groups += [(names, anim(shape)) for shape, names in FLUENT.items()]
+        shapes = [("hand", HAND), ("text", TEXT)] + list(FLUENT.items())
+        still = xcursor(lambda s, f: morph(s, accent, "dot", "dot", 0))
+        groups = [(rest + ["return_" + n for n in rest + WAIT], still)]
+        for shape, names in shapes:
+            groups.append((names, xcursor(lambda s, f: morph(s, accent, "dot", shape, f), MORPH, 16, HOLD)))
+            groups.append((["return_" + n for n in names],
+                           xcursor(lambda s, f: morph(s, accent, shape, "dot", f), MORPH, 16, HOLD)))
         # pop_<name>: the press bounce, set by the cursorshape Hyprland plugin
         bounce = lambda to: xcursor(lambda s, f: pop(s, accent, to, f), POP, 16, HOLD)
         groups += [(["pop_" + n for n in names], bounce(shape))
-                   for shape, names in [("dot", rest), ("hand", HAND), ("text", TEXT)] + list(FLUENT.items())]
+                   for shape, names in [("dot", rest)] + shapes]
     else:
         groups = [(POINTER, xcursor(lambda s, f: dot(s, accent, style))),
                   (HAND, xcursor(lambda s, f: dot(s, accent, style, big=True))),

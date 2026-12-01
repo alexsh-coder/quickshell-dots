@@ -31,11 +31,15 @@ Singleton {
     // won't reload a theme under a name it has loaded
     readonly property bool followsAccent: tint === "accent" || selfColored
     readonly property string tintHex: tint || selfColored ? String(tints[tint] ?? Accent.cursorTarget).slice(1).toLowerCase() : ""
-    readonly property string theme: tintHex ? "Tinted-" + tintHex + "-" + base : fix ? "Fixed-" + base : base
+    // Fluent v2 adds return animations. A fresh name also bypasses Hyprland's theme cache.
+    function tintedTheme(hex) {
+        return "Tinted-" + hex + "-" + base + (base === "Rice-Fluent" ? "-v2" : "");
+    }
+    readonly property string theme: tintHex ? tintedTheme(tintHex) : fix ? "Fixed-" + base : base
     readonly property int size: Settings.get("cursor_size")
 
     // Pointer in Hyprland layout coords, while some effect wants it
-    readonly property bool tracking: Settings.cursorTrail !== "off" || Settings.cursorViz && Cava.active || Settings.cursorClick !== "off" || base === "Rice-Fluent"
+    readonly property bool tracking: Settings.cursorTrail !== "off" || Settings.cursorViz && Cava.active || Settings.cursorClick === "ripple" || Settings.cursorClick === "burst"
     // Shape on screen, from the cursorshape Hyprland plugin ("" while a client draws its own)
     property string shape: ""
     signal clicked
@@ -280,7 +284,12 @@ Singleton {
         id: scan
         running: true
         // The Rice themes are drawn here, not shipped: built on first run
-        command: ["sh", "-c", `[ -d "$HOME/.local/share/icons/Rice-Fluent" ] || "$0" >/dev/null
+        command: ["sh", "-c", `icons="$HOME/.local/share/icons"
+        if [ ! -d "$icons/Rice-Dot" ] || [ ! -d "$icons/Rice-Ring" ]; then
+            "$0" >/dev/null
+        elif [ ! -f "$icons/Rice-Fluent/cursors/return_pointer" ]; then
+            "$0" '#33ccff' Rice-Fluent >/dev/null
+        fi
         for d in "$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons; do
             for t in "$d"/*/; do
                 t=\${t%/}
@@ -505,9 +514,10 @@ Singleton {
         }
         function make(c) {
             const hex = String(c).slice(1).toLowerCase();
-            if (root.ready("Tinted-" + hex + "-" + root.base) || !root.current?.xcursor)
+            const theme = root.tintedTheme(hex);
+            if (root.ready(theme) || !root.current?.xcursor)
                 return void Qt.callLater(next);
-            tinter.command = root.selfColored ? ["nice", "-n", "19", Quickshell.shellDir + "/scripts/cursor-dot.py", "#" + hex, root.base, "--as", "Tinted-" + hex + "-" + root.base] : ["nice", "-n", "19", "env", "ONLY_SIZE=" + root.only, Quickshell.shellDir + "/scripts/cursor-recolor.py", root.current.path, "#" + hex];
+            tinter.command = root.selfColored ? ["nice", "-n", "19", Quickshell.shellDir + "/scripts/cursor-dot.py", "#" + hex, root.base, "--as", theme] : ["nice", "-n", "19", "env", "ONLY_SIZE=" + root.only, Quickshell.shellDir + "/scripts/cursor-recolor.py", root.current.path, "#" + hex];
             tinter.running = true;
         }
         stdout: StdioCollector {

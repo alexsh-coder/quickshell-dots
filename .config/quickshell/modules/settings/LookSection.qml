@@ -66,6 +66,17 @@ Column {
         }
     }
 
+    SettingRow {
+        setting: "mediaShadeVisualizer"
+        label: "Media shade visualizer"
+        hint: "Audio spectrum at the bottom of the media shade (Super + M)"
+
+        Toggle {
+            checked: Settings.mediaShadeVisualizer
+            onToggled: Settings.mediaShadeVisualizer = !checked
+        }
+    }
+
     SectionTitle { text: "Windows" }
 
     SettingRow {

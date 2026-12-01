@@ -3,12 +3,13 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
 import qs.modules.bar.popouts
 
-// Super+Shift+M: now playing on a drop shade. The blurred cover fills the shade,
+// Super+M: now playing on a drop shade. The blurred cover fills the shade,
 // the visualizer runs along its bottom edge, the current lyric line sits under the title
 Scope {
     id: root
@@ -20,10 +21,37 @@ Scope {
     readonly property bool seekable: (player?.canSeek ?? false) && (player?.positionSupported ?? false) && length > 0
     readonly property string art: Art.local(player?.trackArtUrl ?? "")
     readonly property string lyric: Lyrics.player === player ? (Lyrics.lines[Lyrics.index]?.text ?? "") : ""
+    readonly property PwNode sink: Pipewire.defaultAudioSink
+    readonly property real volume: Math.max(0, Math.min(1, sink?.audio?.volume ?? 0))
+    readonly property bool muted: sink?.audio?.muted ?? false
+
+    PwObjectTracker { objects: [root.sink] }
+
+    function setVolume(value, dragging = false) {
+        const audio = sink?.audio;
+        if (!audio)
+            return;
+
+        const next = Math.max(0, Math.min(1, value));
+        const changed = Math.abs(next - volume) >= 0.005;
+        const tick = dragging ? Math.round(next * 20) !== Math.round(volume * 20) : changed;
+        if (changed)
+            audio.volume = next;
+        if (dragging && audio.muted)
+            audio.muted = false;
+        if (tick)
+            Sfx.play("slide", 45);
+    }
 
     // Black and white along with a B&W, Invertible or bw-mode wallpaper
     property real gray: Accent.mono ? 1 : 0
     Behavior on gray { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+
+    property real musicResponse: drop.open && drop.landed && hasTrack && (player?.isPlaying ?? false) ? 1 : 0
+    Behavior on musicResponse { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    readonly property real glowPulse: drop.visible && musicResponse > 0
+        ? Math.min(1, Cava.bass * 0.85 + Cava.level * 0.25) * musicResponse
+        : 0
 
     // MprisPlayer.position is computed on read, so it is sampled
     property real position: 0
@@ -126,8 +154,8 @@ Scope {
             Behavior on opacity { NumberAnimation { duration: 500 } }
 
             Repeater {
-                // Bars exist only while the shade is up: hidden, they'd still animate every cava frame
-                model: drop.visible ? Cava.bars : 0
+                // Only create bars while enabled and shown, so hidden bars do not animate
+                model: Settings.mediaShadeVisualizer && drop.visible ? Cava.bars : 0
 
                 Rectangle {
                     required property int index
@@ -153,13 +181,18 @@ Scope {
             Keys.onPressed: event => {
                 const p = root.player;
                 const shift = event.modifiers & Qt.ShiftModifier;
+                const ctrl = event.modifiers & Qt.ControlModifier;
                 if (event.key === Qt.Key_Escape && root.queue)
                     root.queue = false;
                 else if (event.key === Qt.Key_Escape)
                     drop.hide();
                 else if (event.key === Qt.Key_Space && p?.canTogglePlaying)
                     p.togglePlaying();
-                else if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right) && shift && root.seekable)
+                else if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                    const step = event.key === Qt.Key_Up ? 1 : -1;
+                    volumeControl.reveal();
+                    root.setVolume((Math.round(root.volume * 100) + step) / 100);
+                } else if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right) && shift && root.seekable)
                     root.seekTo((root.position + (event.key === Qt.Key_Left ? -5 : 5)) / root.length);
                 else if (event.key === Qt.Key_Left && p?.canGoPrevious)
                     p.previous();
@@ -196,11 +229,10 @@ Scope {
                 RectangularShadow {
                     anchors.fill: parent
                     radius: 28
-                    blur: 60
+                    blur: 72
                     spread: 4
                     color: Theme.accent
-                    opacity: (root.player?.isPlaying ?? false) ? 0.35 + Cava.bass * 0.3 : 0.12
-                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    opacity: 0.18 + 0.26 * root.glowPulse
                 }
 
                 Cover {
@@ -374,6 +406,8 @@ Scope {
             Item { width: 1; height: 28 }
 
             Row {
+                id: transport
+
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 28
 
@@ -426,6 +460,169 @@ Scope {
                     on: root.queue
                     enabled: root.canQueue
                     onClicked: root.queue = !root.queue
+                }
+            }
+        }
+
+        Item {
+            id: volumeControl
+
+            readonly property bool active: drop.open && drop.landed && root.hasTrack && !root.queue && !!root.sink?.audio
+            readonly property int percent: Math.round(root.volume * 100)
+            readonly property real trackWidth: 280
+            readonly property bool sliderReady: progress > 0.3
+            property real progress: active && (pointer.containsMouse || pointer.pressed || hideSlider.running) ? 1 : 0
+            property real level: pointer.pressed && pointer.dragging ? pointer.held : root.volume
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            // Halfway between the bottom of the play button and the screen edge
+            y: (main.y + transport.y + transport.height + parent.height - height) / 2
+            width: trackWidth + 24
+            height: 56
+            visible: opacity > 0
+            opacity: active ? 1 : 0
+
+            Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+            Behavior on progress { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on level {
+                enabled: !pointer.pressed && volumeControl.progress > 0
+                NumberAnimation { duration: 145; easing.type: Easing.OutCubic }
+            }
+
+            function reveal() {
+                if (active)
+                    hideSlider.restart();
+            }
+
+            Binding {
+                target: OsdGate
+                property: "mediaShade"
+                value: true
+                when: volumeControl.active
+            }
+
+            onActiveChanged: if (!active) {
+                hideSlider.stop();
+                hidePercent.stop();
+            }
+            onPercentChanged: if (active) hidePercent.restart()
+            Connections {
+                target: root
+                function onMutedChanged() {
+                    if (volumeControl.active) hidePercent.restart();
+                }
+            }
+
+            Timer { id: hideSlider; interval: 600 }
+            Timer { id: hidePercent; interval: 1000 }
+
+            Icon {
+                anchors.centerIn: parent
+                text: root.muted ? "volume_off" : root.volume < 0.34 ? "volume_mute" : root.volume < 0.67 ? "volume_down" : "volume_up"
+                font.pixelSize: 34
+                fill: 1
+                color: root.muted ? Theme.subtext : Theme.text
+                opacity: 0.75 * (1 - volumeControl.progress)
+            }
+
+            // Reveal the fixed track through a centered clip, so the knob stays at its true position
+            Item {
+                anchors.centerIn: parent
+                width: (volumeControl.trackWidth + 4) * volumeControl.progress
+                height: 32
+                clip: true
+                opacity: volumeControl.progress
+
+                Item {
+                    anchors.centerIn: parent
+                    width: volumeControl.trackWidth
+                    height: parent.height
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: 6
+                        radius: 3
+                        color: Qt.alpha(Theme.text, 0.18)
+                    }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(6, parent.width * volumeControl.level)
+                        height: 6
+                        radius: 3
+                        color: root.muted ? Theme.subtext : Theme.accent
+                    }
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: parent.width * volumeControl.level - width / 2
+                        width: pointer.containsMouse || pointer.pressed ? 18 : 14
+                        height: width
+                        radius: width / 2
+                        color: root.muted ? Theme.subtext : Theme.accent
+                        Behavior on width { NumberAnimation { duration: 145; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (parent.height - height) / 2 - 34
+                text: root.muted ? "Muted" : volumeControl.percent + "%"
+                font.pixelSize: 17
+                font.weight: Font.Medium
+                color: Theme.text
+                opacity: hidePercent.running ? 0.6 : 0
+                Behavior on opacity {
+                    NumberAnimation { duration: hidePercent.running ? 120 : 380; easing.type: Easing.OutCubic }
+                }
+            }
+
+            MouseArea {
+                id: pointer
+
+                property bool dragging: false
+                property real held: 0
+
+                anchors.centerIn: parent
+                width: volumeControl.sliderReady ? parent.width : 56
+                height: volumeControl.sliderReady ? 40 : 56
+                enabled: volumeControl.active
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+
+                function moveVolume(x) {
+                    held = Math.max(0, Math.min(1, (x - 12) / volumeControl.trackWidth));
+                    root.setVolume(held, true);
+                }
+
+                onContainsMouseChanged: {
+                    if (!containsMouse)
+                        volumeControl.reveal();
+                    else if (!pressed)
+                        Sfx.play("hover");
+                }
+                onPressed: mouse => {
+                    dragging = volumeControl.sliderReady;
+                    if (dragging)
+                        moveVolume(mouse.x);
+                    else
+                        root.sink.audio.muted = !root.muted;
+                }
+                onPositionChanged: mouse => {
+                    if (pressed && dragging)
+                        moveVolume(mouse.x);
+                }
+                onPressedChanged: if (!pressed) {
+                    dragging = false;
+                    volumeControl.reveal();
+                }
+                onWheel: wheel => {
+                    if (wheel.angleDelta.y === 0)
+                        return;
+                    volumeControl.reveal();
+                    root.setVolume(root.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05));
                 }
             }
         }

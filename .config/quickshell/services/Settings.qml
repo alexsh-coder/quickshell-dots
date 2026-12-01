@@ -24,6 +24,7 @@ Singleton {
     readonly property var durations: adapter.durations
     property alias slideshow: adapter.slideshow
     property alias panelScale: adapter.panelScale
+    property alias mediaShadeVisualizer: adapter.mediaShadeVisualizer
     property alias motion: adapter.motion
     property alias nightTemp: adapter.nightTemp
     property alias ecoOnBattery: adapter.ecoOnBattery
@@ -89,6 +90,7 @@ Singleton {
         vpnEnabled: true,
         speedProvider: "speedtest",
         panelScale: 1,
+        mediaShadeVisualizer: false,
         motion: "m3",
         nightTemp: 4000,
         ecoOnBattery: false,
@@ -300,6 +302,7 @@ Singleton {
             // Minutes between random wallpapers, 0 for off
             property int slideshow: 0
             property real panelScale: 1
+            property bool mediaShadeVisualizer: false
             // Shell motion preset, one of Theme.motions
             property string motion: "m3"
             property int nightTemp: 4000
