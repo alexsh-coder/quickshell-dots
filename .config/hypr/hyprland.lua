@@ -370,7 +370,7 @@ end
 -- hl.bind("SUPER + Super_L", hl.dsp.exec_cmd(menu), { release = true })
 bind("vnc", "Apps|VNC to remote PC", mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("~/.local/bin/vnc-linux"))
 bind("terminal", "Apps|Terminal", mainMod .. " + T",      hl.dsp.exec_cmd(terminal))
-bind("browser", "Apps|Browser", mainMod .. " + W",      hl.dsp.exec_cmd("zen-browser"))
+bind("browser", "Apps|Browser", mainMod .. " + W",      hl.dsp.exec_cmd("~/.config/hypr/scripts/zen-single-window.py"))
 -- Claude needs the VPN's HTTP proxy, same as the hproxy alias in .bashrc
 bind("claude", "Apps|Claude Code", mainMod .. " + C",      hl.dsp.exec_cmd(terminal .. " -e " .. appEnv .. "claude" .. claudeArgs))
 bind("claudecont", "Apps|Claude Code (resume last)", mainMod .. " + SHIFT + C",      hl.dsp.exec_cmd(terminal .. " -e " .. appEnv .. "claude" .. claudeArgs .. " --continue"))
