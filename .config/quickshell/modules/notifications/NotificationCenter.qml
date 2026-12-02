@@ -387,46 +387,45 @@ Scope {
                         }
                     }
 
-                    ListView {
+                    Flickable {
                         id: list
 
+                        readonly property int count: Notifs.list.length
                         width: parent.width
                         height: Math.min(Math.max(0, contentHeight - root.gap), panel.maxHeight - Theme.pad * 2 - 32 - parent.spacing)
-                        visible: list.count > 0
+                        contentHeight: cards.height
+                        visible: count > 0
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
 
-                        model: ScriptModel {
-                            values: Notifs.list
-                        }
+                        Column {
+                            id: cards
+                            width: list.width
 
-                        delegate: Toast {
-                            history: true
-                            gap: root.gap
-                            onActivated: root.hide()
-                        }
+                            Repeater {
+                                model: ScriptModel { values: Notifs.list }
 
-                        populate: Transition {
-                            id: intro
-                            SequentialAnimation {
-                                PropertyAction { property: "opacity"; value: 0 }
-                                PropertyAction { property: "x"; value: 56 }
-                                PauseAnimation { duration: 90 + Math.min(intro.ViewTransition.index, 8) * 40 }
-                                ParallelAnimation {
-                                    NumberAnimation { property: "x"; to: 0; duration: Theme.animSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.standard }
-                                    NumberAnimation { property: "opacity"; to: 1; duration: 220 }
+                                Toast {
+                                    id: toast
+                                    required property int index
+                                    width: cards.width
+                                    history: true
+                                    gap: root.gap
+                                    onActivated: root.hide()
+
+                                    Component.onCompleted: intro.start()
+                                    SequentialAnimation {
+                                        id: intro
+                                        PropertyAction { target: toast; property: "opacity"; value: 0 }
+                                        PropertyAction { target: toast; property: "x"; value: 56 }
+                                        PauseAnimation { duration: 90 + Math.min(toast.index, 8) * 40 }
+                                        ParallelAnimation {
+                                            NumberAnimation { target: toast; property: "x"; to: 0; duration: Theme.animSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.standard }
+                                            NumberAnimation { target: toast; property: "opacity"; to: 1; duration: 220 }
+                                        }
+                                    }
                                 }
                             }
-                        }
-
-                        add: Transition {
-                            NumberAnimation { property: "x"; from: root.cardWidth; to: 0; duration: Theme.animSpatial; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.standard }
-                        }
-
-                        displaced: Transition {
-                            NumberAnimation { property: "y"; duration: Theme.animPanel; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emphasized }
-                            NumberAnimation { property: "x"; to: 0; duration: Theme.anim }
-                            NumberAnimation { property: "opacity"; to: 1; duration: Theme.anim }
                         }
                     }
 
