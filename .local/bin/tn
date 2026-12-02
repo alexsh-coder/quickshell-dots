@@ -13,7 +13,7 @@ while (( $# )); do
 Usage: tn [-d SECONDS] [-a APP] [-i ICON] [TITLE [BODY]]
 
 Send a local test notification. Defaults to Telegram and "Test message".
-  -d, --delay SECONDS  Wait before sending, e.g. 3 or 0.5
+  -d, --delay SECONDS  Send in the background after a delay, e.g. 3 or 0.5
   -a, --app APP        App alias or desktop ID, e.g. firefox or org.telegram.desktop
   -i, --icon ICON      Override the icon with a theme name or absolute path
   -h, --help           Show this help
@@ -100,6 +100,12 @@ for dir in "${data_dirs[@]}"; do
     break
 done
 
-sleep "$delay"
-exec notify-send -a "$app_name" -i "${icon_override:-$icon}" \
-    -h "string:desktop-entry:$desktop_id" -- "${message[@]}"
+notify_args=(-a "$app_name" -i "${icon_override:-$icon}"
+    -h "string:desktop-entry:$desktop_id" -- "${message[@]}")
+
+if [[ $delay == *[1-9]* ]]; then
+    exec setsid --fork bash -c 'sleep "$1" && exec notify-send "${@:2}"' \
+        tn "$delay" "${notify_args[@]}" </dev/null >/dev/null 2>&1
+fi
+
+exec notify-send "${notify_args[@]}"

@@ -25,11 +25,15 @@ Scope {
 
     function show(target) {
         screen = target ?? Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0];
+        clearing = false;
         open = true;
         Notifs.hidePopups();
     }
 
     function hide() {
+        // The last card can leave the model while the panel is sliding out.
+        if (open)
+            panel.closingHeight = panel.height;
         open = false;
         sweep.stop();
         autoHide.stop();
@@ -54,12 +58,14 @@ Scope {
 
     // Clear all: dismiss newest first, in the same order as the list.
     property var sweepQueue: []
+    property bool clearing: false
 
     function clearAll() {
         if (sweep.running)
             return;
         sweepQueue = Notifs.list.filter(n => !n.leaving);
         if (sweepQueue.length) {
+            clearing = true;
             autoHide.stop();
             sweep.start();
         }
@@ -270,6 +276,7 @@ Scope {
             id: panel
 
             readonly property real maxHeight: win.height - root.gap * 2
+            property real closingHeight: 0
             // 0 shown, 1 tucked away past the screen edge
             // Slides only once the cards are built, so creation never stalls the animation
             property real shift: root.open && panelLoader.status === Loader.Ready ? 0 : 1
@@ -281,7 +288,7 @@ Scope {
             scale: Theme.revealScale(1 - shift)
             transformOrigin: Item.TopRight
             width: root.cardWidth + Theme.pad * 2
-            height: Math.min(maxHeight, (panelLoader.item?.implicitHeight ?? 0) + Theme.pad * 2)
+            height: root.open ? Math.min(maxHeight, (panelLoader.item?.implicitHeight ?? 0) + Theme.pad * 2) : closingHeight
             radius: Theme.radius + 6
             color: Qt.alpha(Theme.bg, 0.85)
             border.width: 1
@@ -298,7 +305,7 @@ Scope {
             }
             // A collapsing card already moves smoothly; easing on top would lag behind it
             Behavior on height {
-                enabled: panel.shift === 0 && !Notifs.list.some(n => n.leaving)
+                enabled: root.open && panel.shift === 0 && !Notifs.list.some(n => n.leaving)
                 NumberAnimation { duration: Theme.animPanel; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.emphasized }
             }
 
@@ -425,7 +432,7 @@ Scope {
 
                     Column {
                         width: parent.width
-                        visible: list.count === 0
+                        visible: list.count === 0 && !root.clearing
                         topPadding: 18
                         bottomPadding: 14
                         spacing: 8
