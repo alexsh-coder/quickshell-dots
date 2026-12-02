@@ -87,15 +87,17 @@ Item {
         if (history) {
             if (id)
                 entry.close();
-            activated();
         } else {
             entry.popup = false;
         }
     }
 
     function activate() {
-        if (defaultAction || !history)
-            act(defaultAction?.id ?? "");
+        if (history && !defaultAction)
+            return;
+        act(defaultAction?.id ?? "");
+        if (history)
+            activated();
     }
 
     Rectangle {

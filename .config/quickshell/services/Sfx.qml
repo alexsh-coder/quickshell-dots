@@ -59,7 +59,8 @@ Singleton {
     }
 
     function presetName(name) {
-        const v = presetIndex[pack]?.[name] ?? "";
+        const event = name === "notificationClose" ? "popClose" : name;
+        const v = presetIndex[pack]?.[event] ?? "";
         return (Array.isArray(v) ? v.join(", ") : v).replace(/[_-]/g, " ");
     }
 
@@ -90,7 +91,8 @@ Singleton {
     }
 
     function fileOf(name, sound) {
-        return sound ? dir + "library/" + library + "/" + sound + ".wav" : dir + pack + "/" + name + ".wav";
+        const event = name === "notificationClose" ? "popClose" : name;
+        return sound ? dir + "library/" + library + "/" + sound + ".wav" : dir + pack + "/" + event + ".wav";
     }
 
     function filesOf(name) {
@@ -165,6 +167,7 @@ Singleton {
         winClose: 0.28,
         notify: 0.5,
         urgent: 0.6,
+        notificationClose: 0.3,
         error: 0.5,
         lock: 0.4,
         unlock: 0.45,
@@ -199,7 +202,7 @@ Singleton {
         popOpen: "Open", popSwitch: "Switch to another", popClose: "Close",
         winOpen: "Window opens", winClose: "Window closes",
         workspace: "Switch",
-        notify: "Notification", urgent: "Urgent notification",
+        notify: "Notification", urgent: "Urgent notification", notificationClose: "Dismiss notification",
         osdVolume: "Volume", osdBright: "Brightness", osdOn: "Turned on", osdOff: "Turned off", osdText: "Layout and text",
         type: "Key", typeBig: "Space, Backspace, Tab", typeEnter: "Enter",
         lock: "Lock", unlock: "Unlock", error: "Wrong password",
@@ -214,7 +217,7 @@ Singleton {
         { id: "popouts", label: "Bar popouts", hint: "Media, volume, power and the rest under the bar", events: ["popOpen", "popSwitch", "popClose"], sample: "popOpen" },
         { id: "windows", label: "Windows", hint: "An app window opening or closing", events: ["winOpen", "winClose"], sample: "winOpen" },
         { id: "workspaces", label: "Workspaces", hint: "Switching to another workspace", events: ["workspace"], sample: "workspace" },
-        { id: "notifications", label: "Notifications", hint: "A popup arriving; quiet under Do not disturb", events: ["notify", "urgent"], sample: "notify" },
+        { id: "notifications", label: "Notifications", hint: "Incoming popups and closing cards in the notification center", events: ["notify", "urgent", "notificationClose"], sample: "notify" },
         { id: "osd", label: "On-screen display", hint: "Volume, brightness, mute, layout, caps and toggles from keys", events: ["osdVolume", "osdBright", "osdOn", "osdOff", "osdText"], sample: "osdVolume" },
         { id: "typing", label: "Typing", hint: "Typing keys and Ctrl+Backspace in any window; other shortcuts, arrows and F-keys stay quiet", events: ["type", "typeBig", "typeEnter"], sample: "type" },
         { id: "lock", label: "Lock screen", hint: "Locking, unlocking, a wrong password", events: ["lock", "unlock", "error"], sample: "lock" },

@@ -109,6 +109,8 @@ Singleton {
         }
 
         function close() {
+            if (leaving)
+                return;
             if (notification)
                 notification.dismiss();
             else
@@ -118,8 +120,10 @@ Singleton {
         function forget() {
             if (leaving)
                 return;
-            popup = false;
             leaving = true;
+            popup = false;
+            if (root.centerOpen)
+                Sfx.play("notificationClose", 0);
             // History cards slide out and collapse before leaving the list
             leave.start();
         }

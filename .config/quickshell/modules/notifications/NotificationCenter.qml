@@ -32,6 +32,11 @@ Scope {
     function hide() {
         open = false;
         sweep.stop();
+        autoHide.stop();
+        const remaining = sweepQueue;
+        sweepQueue = [];
+        for (const n of remaining)
+            n?.close();
     }
 
     function toggle() {
@@ -47,31 +52,27 @@ Scope {
         value: root.open
     }
 
-    // Clear all: cards fly out one by one from the bottom up, so nothing
-    // above them has to move. Cards scrolled out of view go at once
+    // Clear all: dismiss newest first, in the same order as the list.
     property var sweepQueue: []
 
     function clearAll() {
-        const view = panelLoader.item?.list ?? null;
-        const entries = Notifs.list.slice();
-        const last = view ? view.indexAt(view.width / 2, view.contentY + view.height - 1) : -1;
-        const shown = last < 0 ? entries.length : last + 1;
-        for (const n of entries.slice(shown))
-            n.close();
-        sweepQueue = entries.slice(0, shown);
-        sweep.start();
+        if (sweep.running)
+            return;
+        sweepQueue = Notifs.list.filter(n => !n.leaving);
+        if (sweepQueue.length) {
+            autoHide.stop();
+            sweep.start();
+        }
     }
 
     Timer {
         id: sweep
-        interval: 45
+        interval: 100
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            const n = root.sweepQueue.pop();
-            if (n)
-                n.close();
-            else {
+            root.sweepQueue.shift()?.close();
+            if (!root.sweepQueue.length) {
                 stop();
                 autoHide.start();
             }
@@ -80,7 +81,7 @@ Scope {
 
     Timer {
         id: autoHide
-        interval: 300
+        interval: 650
         onTriggered: root.hide()
     }
 
@@ -322,8 +323,6 @@ Scope {
                 asynchronous: true
 
                 sourceComponent: Column {
-                    readonly property alias list: list
-
                     spacing: 14
 
                     Item {
