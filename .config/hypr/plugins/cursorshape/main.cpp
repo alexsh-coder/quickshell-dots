@@ -6,8 +6,12 @@
 #include <cstdlib>
 #include <string_view>
 #include <hyprland/src/plugins/PluginAPI.hpp>
+#if __has_include(<hyprland/src/ipc/s1/S1.hpp>)
 #include <hyprland/src/ipc/s1/S1.hpp>
 #include <hyprland/src/ipc/s2/S2.hpp>
+#else
+#include <hyprland/src/managers/EventManager.hpp>
+#endif
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/pointer/cursor/CursorManager.hpp>
 #include <hyprland/src/Compositor.hpp>
@@ -23,7 +27,6 @@ static CHyprSignalListener clickListener;
 static CCursorManager*     manager;
 static bool                popOn;
 static bool                fluent;
-static SP<IPC::Socket1::SCommand> popCommand;
 // Back to the plain pointer waits a moment, so brushing past a link's edge doesn't flicker
 static constexpr int       SETTLE = 70;
 static wl_event_source*    settleTimer;
@@ -34,11 +37,19 @@ static std::string         returnTarget;
 // Keep the last XCursor frame up for a frame before restoring the ordinary cursor name.
 static constexpr int       RETURN_DURATION = 8 * 16;
 
+static void postEvent(const std::string& event, const std::string& data) {
+#if __has_include(<hyprland/src/ipc/s2/S2.hpp>)
+    IPC::Socket2::sock()->postEvent({event, data});
+#else
+    g_pEventManager->postEvent({event, data});
+#endif
+}
+
 static void post(const std::string& name) {
     if (name == last)
         return;
     last = name;
-    IPC::Socket2::sock()->postEvent({"cursorshape", name});
+    postEvent("cursorshape", name);
 }
 
 using NameFn    = void (*)(CCursorManager*, const std::string&);
@@ -156,7 +167,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
     returnTimer = wl_event_loop_add_timer(g_pCompositor->m_wlEventLoop, finishReturn, nullptr);
     clickListener = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent e, Event::SCallbackInfo&) {
         const bool down = e.state == WL_POINTER_BUTTON_STATE_PRESSED;
-        IPC::Socket2::sock()->postEvent({"cursorclick", down ? "1" : "0"});
+        postEvent("cursorclick", down ? "1" : "0");
         // Straight to the original: the pop isn't a shape change of its own
         if (down && popOn && manager && !last.empty() && last != "-") {
             wl_event_source_timer_update(returnTimer, 0);
@@ -164,10 +175,17 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE h) {
             ((NameFn)nameHook->m_original)(manager, "pop_" + last);
         }
     });
-    popCommand = HyprlandAPI::registerHyprCtlCommand(handle, {"cursorpop", IPC::Socket1::COMMAND_MATCH_PREFIX, [](const IPC::Socket1::SRequest& req) {
+#if __has_include(<hyprland/src/ipc/s1/S1.hpp>)
+    HyprlandAPI::registerHyprCtlCommand(handle, {"cursorpop", IPC::Socket1::COMMAND_MATCH_PREFIX, [](const IPC::Socket1::SRequest& req) {
         popOn = req.command.ends_with("1");
         return IPC::Socket1::SResponse{"ok"};
     }});
+#else
+    HyprlandAPI::registerHyprCtlCommand(handle, {"cursorpop", false, [](eHyprCtlOutputFormat, const std::string& command) {
+        popOn = command.ends_with("1");
+        return "ok";
+    }});
+#endif
     return {"cursorshape", "Cursor shape IPC events and Rice-Fluent transitions", "rice", "1.1"};
 }
 

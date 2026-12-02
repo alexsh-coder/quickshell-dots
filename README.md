@@ -56,6 +56,7 @@ Qt/KDE apps.
 .bashrc               starship and the fastfetch greeting
 .local/bin/pixfetch   fastfetch with a random pixel-art logo
 .local/bin/reddit-prep  re-encode a screen recording for a Reddit upload
+.local/bin/tn         send a local test notification
 .local/share/icons/   Suru++-Extra, extra app icons over Suru++ Asprómauros
 ```
 
@@ -137,6 +138,19 @@ through it while it runs; remove the `--remote-debugging-*` flags to turn it off
 The settings window writes its Hyprland choices to `~/.config/hypr/settings.lua`
 (also not tracked), which `hyprland.lua` reads on top of its defaults.
 
+The Fluent cursor plugin builds at Hyprland startup using the installed
+Hyprland headers. Its IPC code supports Hyprland 0.56 and 0.57. After pulling
+cursor plugin changes, rebuild and load it in the current session if it is
+not already loaded:
+
+```sh
+make -C ~/.config/hypr/plugins/cursorshape &&
+    hyprctl plugin load ~/.config/hypr/plugins/cursorshape/cursorshape.so
+```
+
+If the plugin is already loaded, restart the Hyprland session to use the new
+build.
+
 ### Terminal
 
 kitty with a translucent blurred background, colours following the wallpaper
@@ -146,6 +160,7 @@ accent, a starship prompt and a fastfetch greeting in every new window:
 mkdir -p ~/.local/bin
 ln -s  ~/dotfiles/.local/bin/pixfetch ~/.local/bin/pixfetch
 ln -s  ~/dotfiles/.local/bin/reddit-prep ~/.local/bin/reddit-prep
+ln -s  ~/dotfiles/.local/bin/tn ~/.local/bin/tn
 ln -sf ~/dotfiles/.bashrc ~/.bashrc
 ```
 
