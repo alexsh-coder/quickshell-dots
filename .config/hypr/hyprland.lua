@@ -239,6 +239,7 @@ hl.config({
     },
     cursor = {
         no_warps = false,
+        no_hardware_cursors = hardware.software_cursor and 1 or 2,
     },
 })
 

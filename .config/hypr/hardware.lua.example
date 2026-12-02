@@ -7,6 +7,9 @@ return {
     -- ~1.2-1.5 for a high-PPI laptop panel or a 4K screen.
     monitor_scale = 1,
 
+    -- Set this if the hardware cursor appears clipped on this machine.
+    -- software_cursor = true,
+
     -- Mouse: -1.0..1.0, and "" (libinput default), "flat" or "adaptive".
     -- mouse_sensitivity   = 0,
     -- mouse_accel_profile = "flat",
