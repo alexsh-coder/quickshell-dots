@@ -125,7 +125,8 @@ static void onSurface(CCursorManager* self, SP<Desktop::View::CWLSurface> surf, 
 }
 
 static bool isFluent(std::string_view name) {
-    return name == "Rice-Fluent" || (name.starts_with("Tinted-") && name.ends_with("-Rice-Fluent-v2"));
+    return name == "Rice-Fluent" || (name.starts_with("Tinted-") &&
+        (name.ends_with("-Rice-Fluent-v2") || name.ends_with("-Rice-Fluent-v3")));
 }
 
 static bool onTheme(CCursorManager* self, const std::string& name, int size) {

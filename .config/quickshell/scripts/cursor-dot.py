@@ -3,6 +3,7 @@
 
 Usage: cursor-dot.py '#rrggbb' [names...] [--as NAME]   builds (only the named ones of) Rice-Dot, Rice-Ring and Rice-Fluent
 (--as: the one named, under another name; printed when done)
+--native-sizes: comma-separated pixel sizes to render directly for Hyprcursor.
 
 Fluent has animations from the dot to each shape and back. The cursorshape plugin
 selects the return animation when the pointer leaves a shape.
@@ -205,8 +206,8 @@ def pop(size, accent, shape, f):
                 b[5] if len(b) > 5 else 0)
 
 
-def cursor_frames(draw, nframes, delay, last):
-    for size in SIZES:
+def cursor_frames(draw, nframes, delay, last, sizes=SIZES):
+    for size in sizes:
         for frame in range(nframes):
             duration = (last if last and frame == nframes - 1 else delay) if nframes > 1 else 0
             yield size, draw(size, frame), duration
@@ -243,7 +244,7 @@ def hyprcursor(directory, names, frames):
         archive.writestr("meta.hl", "\n".join(meta) + "\n")
 
 
-def build(name, style, accent):
+def build(name, style, accent, native_sizes):
     tmp = ICONS / f".{name}.new"
     shutil.rmtree(tmp, ignore_errors=True)
     cur = tmp / "cursors"
@@ -274,7 +275,7 @@ def build(name, style, accent):
         for n in names[1:]:
             (cur / n).symlink_to(names[0])
         if style == "fluent":
-            hyprcursor(native, names, (frame for frame in frames if frame[0] == HYPRCURSOR_SIZE))
+            hyprcursor(native, names, cursor_frames(draw, count, delay, last, native_sizes))
     (tmp / "index.theme").write_text(f"[Icon Theme]\nName={name}\nComment=Rice {style} cursor\n")
     final = ICONS / name
     old = ICONS / f".{name}.old"
@@ -289,8 +290,11 @@ if __name__ == "__main__":
     accent = rgb(sys.argv[1] if len(sys.argv) > 1 else "#33ccff")
     args = sys.argv[2:]
     alias = args[args.index("--as") + 1] if "--as" in args else None
+    native_sizes = [HYPRCURSOR_SIZE]
+    if "--native-sizes" in args:
+        native_sizes = sorted({int(size) for size in args[args.index("--native-sizes") + 1].split(",")})
     only = [a for a in args if a.startswith("Rice-")]
     for name, style in [("Rice-Dot", "dot"), ("Rice-Ring", "ring"), ("Rice-Fluent", "fluent")]:
         if not only or name in only:
-            build(alias or name, style, accent)
+            build(alias or name, style, accent, native_sizes)
             print(alias or name, flush=True)

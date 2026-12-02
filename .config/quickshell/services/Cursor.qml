@@ -31,9 +31,12 @@ Singleton {
     // won't reload a theme under a name it has loaded
     readonly property bool followsAccent: tint === "accent" || selfColored
     readonly property string tintHex: tint || selfColored ? String(tints[tint] ?? Accent.cursorTarget).slice(1).toLowerCase() : ""
-    // Keep the new Hyprcursor copies distinct from the cached XCursor-only builds.
+    // Hyprcursor 0.1.13 clips downscaled PNGs; key the cache by the exact pixel sizes.
     function tintedTheme(hex) {
-        return "Tinted-" + hex + "-" + (base === "Rice-Fluent" ? "Hyprcursor-Rice-Fluent-v2" : base);
+        return "Tinted-" + hex + "-" + (base === "Rice-Fluent" ? "Hyprcursor-" + nativeSizes.join("x") + "-Rice-Fluent-v3" : base);
+    }
+    function riceBuild(hex, theme) {
+        return [Quickshell.shellDir + "/scripts/cursor-dot.py", "#" + hex, base, "--as", theme, "--native-sizes", nativeSizes.join(",")];
     }
     readonly property string theme: tintHex ? tintedTheme(tintHex) : fix ? "Fixed-" + base : base
     readonly property int size: Settings.get("cursor_size")
@@ -143,7 +146,9 @@ Singleton {
 
     // Monitor scales: Hyprland loads the theme at size times each one, rounded up
     property var scales: [1]
+    readonly property var nativeSizes: [...new Set(scales.map(k => Math.round(size * k)))].sort((a, b) => a - b)
     Process {
+        id: monitors
         running: true
         command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector {
@@ -152,6 +157,13 @@ Singleton {
                     root.scales = JSON.parse(text).map(m => m.scale);
                 } catch (e) {}
             }
+        }
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (["monitoradded", "monitorremoved", "configreloaded"].includes(event.name))
+                monitors.running = true;
         }
     }
     // Sizes a quick build makes (ONLY_SIZE of cursor-recolor.py), and the steps it turns them into
@@ -283,7 +295,7 @@ Singleton {
 
     // Later, so a wallpaper's accent fade has begun (the theme follows its target)
     onThemeChanged: Qt.callLater(update)
-    Component.onCompleted: apply()
+    Component.onCompleted: update()
 
     Process {
         id: scan
@@ -340,7 +352,7 @@ Singleton {
             build.shown = false;
             build.target = root.theme + String(Accent.cursorTarget);
             // Recolored: the sizes on screen first (Hyprland loads size times the scale rounded up), applied as soon as it's there, then the rest
-            build.command = root.selfColored ? [Quickshell.shellDir + "/scripts/cursor-dot.py", "#" + root.tintHex, root.base, "--as", root.theme] : ["sh", "-c", `ONLY_SIZE="$0" "$@" && nice -n 10 "$@"`, root.only, ...recolor];
+            build.command = root.selfColored ? root.riceBuild(root.tintHex, root.theme) : ["sh", "-c", `ONLY_SIZE="$0" "$@" && nice -n 10 "$@"`, root.only, ...recolor];
             build.running = true;
         }
     }
@@ -522,7 +534,7 @@ Singleton {
             const theme = root.tintedTheme(hex);
             if (root.ready(theme) || !root.current?.xcursor)
                 return void Qt.callLater(next);
-            tinter.command = root.selfColored ? ["nice", "-n", "19", Quickshell.shellDir + "/scripts/cursor-dot.py", "#" + hex, root.base, "--as", theme] : ["nice", "-n", "19", "env", "ONLY_SIZE=" + root.only, Quickshell.shellDir + "/scripts/cursor-recolor.py", root.current.path, "#" + hex];
+            tinter.command = root.selfColored ? ["nice", "-n", "19", ...root.riceBuild(hex, theme)] : ["nice", "-n", "19", "env", "ONLY_SIZE=" + root.only, Quickshell.shellDir + "/scripts/cursor-recolor.py", root.current.path, "#" + hex];
             tinter.running = true;
         }
         stdout: StdioCollector {
