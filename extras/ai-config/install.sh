@@ -2,7 +2,7 @@
 # Link only portable configuration files; keep authentication and session data local.
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-for file in .codex/config.toml .codex/scripts/statusline.py .claude/settings.json .claude/scripts/statusline.sh; do
+for file in .codex/scripts/statusline.py .claude/settings.json .claude/scripts/statusline.sh; do
     source_file="$repo/$file"
     target="$HOME/$file"
     mkdir -p -- "$(dirname -- "$target")"
@@ -21,6 +21,19 @@ for file in .codex/config.toml .codex/scripts/statusline.py .claude/settings.jso
     ln -s -- "$source_file" "$target"
     echo "Linked $target"
 done
+
+# Codex writes its model, reasoning effort and pet choices into config.toml, so it is a
+# local copy seeded from the repo template. Existing files are never overwritten.
+codex_config="$HOME/.codex/config.toml"
+if [[ -L "$codex_config" && "$(readlink -f -- "$codex_config")" == "$repo/.codex/config.toml" ]]; then
+    unlink -- "$codex_config"
+    cp -- "$repo/.codex/config.toml" "$codex_config"
+    echo "Replaced symlink with local copy $codex_config (re-add your model and pet settings)"
+elif [[ ! -e "$codex_config" ]]; then
+    mkdir -p -- "$(dirname -- "$codex_config")"
+    cp -- "$repo/.codex/config.toml" "$codex_config"
+    echo "Created $codex_config"
+fi
 
 # Install individual pets without replacing a user's own collection.
 codex_pets_dir="${CODEX_HOME:-$HOME/.codex}/pets"

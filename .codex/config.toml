@@ -1,12 +1,8 @@
-model = "gpt-6.2-sol"
-model_reasoning_effort = "medium"
-service_tier = "default"
 [tui]
 screen_reader_detection_done = true
 status_line = ["model-with-reasoning", "context-used", "five-hour-limit", "weekly-limit"]
 status_line_use_colors = false
 status_line_provider = { server = "limit-statusline", tool = "statusline" }
-pet = "custom:maomao"
 
 [features]
 tui_extensions_statusline = true
