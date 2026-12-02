@@ -200,6 +200,12 @@ PanelWindow {
             height: Theme.barHeight
             color: Theme.bg
 
+            // Match the cursor to the expanded trigger area used by track().
+            HoverHandler {
+                enabled: root.hovered !== null
+                cursorShape: Qt.PointingHandCursor
+            }
+
             Rectangle {
                 id: leftPill
                 anchors.left: parent.left
